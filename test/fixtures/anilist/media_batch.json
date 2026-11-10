@@ -1,0 +1,30 @@
+{
+  "data": {
+    "Page": {
+      "media": [
+        {
+          "id": 21,
+          "title": { "romaji": "ONE PIECE" },
+          "coverImage": { "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-example.jpg" },
+          "isAdult": false,
+          "description": "Gold Roger was known as the Pirate King.<br><br>Example synopsis.",
+          "genres": ["Action", "Adventure", "Comedy"],
+          "status": "RELEASING",
+          "episodes": null,
+          "format": "TV"
+        },
+        {
+          "id": 116589,
+          "title": { "romaji": "Example Show 2nd Season" },
+          "coverImage": { "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx116589-example.jpg" },
+          "isAdult": false,
+          "description": null,
+          "genres": [],
+          "status": "FINISHED",
+          "episodes": 12,
+          "format": "TV"
+        }
+      ]
+    }
+  }
+}
