@@ -1,0 +1,22 @@
+{
+  "frameCount": 745506,
+  "error": "",
+  "quota": 100,
+  "quotaUsed": 7,
+  "result": [
+    {
+      "anilist": 99939,
+      "filename": "Nekopara - OVA (BD 1280x720 x264 AAC).mp4",
+      "episode": null,
+      "episode_start": null,
+      "episode_end": null,
+      "duration": 3486.4817,
+      "from": 97.7226,
+      "to": 98.8905,
+      "at": 98.2231,
+      "similarity": 0.9440424588727485,
+      "video": "https://api.trace.moe/video/uAWzRPYDwVC2pxTsPyqvLeh",
+      "image": "https://api.trace.moe/image/uAWzRPYDwVC2pxTsPyqvLeh"
+    }
+  ]
+}
