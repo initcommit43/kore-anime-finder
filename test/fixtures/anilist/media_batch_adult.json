@@ -1,0 +1,30 @@
+{
+  "data": {
+    "Page": {
+      "media": [
+        {
+          "id": 900001,
+          "title": { "romaji": "Example Adult OVA" },
+          "coverImage": { "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx900001-example.jpg" },
+          "isAdult": true,
+          "description": "Example synopsis.",
+          "genres": ["Hentai"],
+          "status": "FINISHED",
+          "episodes": 2,
+          "format": "OVA"
+        },
+        {
+          "id": 21,
+          "title": { "romaji": "ONE PIECE" },
+          "coverImage": { "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-example.jpg" },
+          "isAdult": false,
+          "description": "Example synopsis.",
+          "genres": ["Action"],
+          "status": "RELEASING",
+          "episodes": null,
+          "format": "TV"
+        }
+      ]
+    }
+  }
+}

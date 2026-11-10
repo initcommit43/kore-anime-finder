@@ -1,0 +1,32 @@
+{
+  "data": {
+    "Page": {
+      "media": [
+        {
+          "id": 116589,
+          "title": { "romaji": "Example Show 2nd Season" },
+          "coverImage": { "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx116589-example.jpg" },
+          "isAdult": false,
+          "description": null,
+          "genres": [],
+          "status": "FINISHED",
+          "episodes": 12,
+          "format": "TV",
+          "mediaListEntry": { "id": 555, "status": "CURRENT", "progress": 4 }
+        },
+        {
+          "id": 21,
+          "title": { "romaji": "ONE PIECE" },
+          "coverImage": { "large": "https://s4.anilist.co/file/anilistcdn/media/anime/cover/medium/bx21-example.jpg" },
+          "isAdult": false,
+          "description": null,
+          "genres": [],
+          "status": "RELEASING",
+          "episodes": null,
+          "format": "TV",
+          "mediaListEntry": null
+        }
+      ]
+    }
+  }
+}
