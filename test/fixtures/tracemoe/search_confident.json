@@ -1,0 +1,36 @@
+{
+  "frameCount": 745506,
+  "error": "",
+  "quota": 100,
+  "quotaUsed": 4,
+  "result": [
+    {
+      "anilist": 21,
+      "filename": "[Group] One Piece - 1071 (1080p).mkv",
+      "episode": 1071,
+      "episode_start": 1071,
+      "episode_end": 1071,
+      "duration": 1420.0,
+      "from": 845.25,
+      "to": 847.5,
+      "at": 846.0,
+      "similarity": 0.9712,
+      "video": "https://api.trace.moe/video/aaa111",
+      "image": "https://api.trace.moe/image/aaa111"
+    },
+    {
+      "anilist": 21,
+      "filename": "[Group] One Piece - 1072 (1080p).mkv",
+      "episode": 1072,
+      "episode_start": 1072,
+      "episode_end": 1072,
+      "duration": 1420.0,
+      "from": 12.0,
+      "to": 13.5,
+      "at": 12.75,
+      "similarity": 0.8811,
+      "video": "https://api.trace.moe/video/aaa222",
+      "image": "https://api.trace.moe/image/aaa222"
+    }
+  ]
+}

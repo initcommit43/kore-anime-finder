@@ -3,17 +3,43 @@ import 'package:kore/domain/search_failure.dart';
 
 void main() {
   group('SearchFailure.fromStatus', () {
-    test('402 is quota used up', () {
-      expect(SearchFailure.fromStatus(402), isA<QuotaUsedUp>());
+    test('402 with the quota used up is quota used up', () {
+      expect(
+        SearchFailure.fromStatus(402, body: {'quota': 100, 'quotaUsed': 100}),
+        isA<QuotaUsedUp>(),
+      );
     });
 
-    test('429 and 503 are busy', () {
-      expect(SearchFailure.fromStatus(429), isA<Busy>());
-      expect(SearchFailure.fromStatus(503), isA<Busy>());
+    test('402 without quota numbers is a search already running: busy', () {
+      expect(
+        SearchFailure.fromStatus(
+          402,
+          body: {'error': 'Concurrency limit exceeded'},
+        ),
+        isA<Busy>(),
+      );
+      expect(SearchFailure.fromStatus(402), isA<Busy>());
+    });
+
+    test('402 with quota left is busy', () {
+      expect(
+        SearchFailure.fromStatus(402, body: {'quota': 100, 'quotaUsed': 40}),
+        isA<Busy>(),
+      );
+    });
+
+    test('429, 503 and 504 are busy', () {
+      for (final status in [429, 503, 504]) {
+        expect(SearchFailure.fromStatus(status), isA<Busy>());
+      }
+    });
+
+    test('413 is an image too large', () {
+      expect(SearchFailure.fromStatus(413), isA<ImageTooLarge>());
     });
 
     test('other 4xx and 5xx are a failed search with the status kept', () {
-      for (final status in [400, 404, 413, 500, 502]) {
+      for (final status in [400, 404, 405, 500, 502]) {
         final failure = SearchFailure.fromStatus(status);
         expect(failure, isA<OtherHttpError>());
         expect((failure as OtherHttpError).statusCode, status);
@@ -42,6 +68,12 @@ void main() {
       final m = messageFor(const Offline());
       expect(m.text, "You're offline. Check your connection.");
       expect(m.canRetry, isTrue);
+    });
+
+    test('image too large says so, no retry', () {
+      final m = messageFor(const ImageTooLarge());
+      expect(m.text, 'This image is too large to search');
+      expect(m.canRetry, isFalse);
     });
 
     test('any other HTTP error is "Search failed", with retry', () {

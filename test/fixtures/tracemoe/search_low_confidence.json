@@ -1,0 +1,36 @@
+{
+  "frameCount": 745506,
+  "error": "",
+  "quota": 100,
+  "quotaUsed": 5,
+  "result": [
+    {
+      "anilist": 116589,
+      "filename": "Show S2 - 13 [720p].mp4",
+      "episode": 13,
+      "episode_start": 1,
+      "episode_end": 1,
+      "duration": 1440.5,
+      "from": 300.1,
+      "to": 301.2,
+      "at": 300.6,
+      "similarity": 0.8123,
+      "video": "https://api.trace.moe/video/bbb111",
+      "image": "https://api.trace.moe/image/bbb111"
+    },
+    {
+      "anilist": 20605,
+      "filename": "Other Show - 07-08 [BD].mkv",
+      "episode": [7, 8],
+      "episode_start": 7,
+      "episode_end": 8,
+      "duration": 2880.0,
+      "from": 1500,
+      "to": 1501,
+      "at": 1500.5,
+      "similarity": 0.7642,
+      "video": "https://api.trace.moe/video/bbb222",
+      "image": "https://api.trace.moe/image/bbb222?now=1700000000"
+    }
+  ]
+}
