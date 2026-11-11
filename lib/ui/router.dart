@@ -21,10 +21,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: Routes.home,
         builder: (context, state) => const HomeScreen(),
-      ),
-      GoRoute(
-        path: Routes.results,
-        builder: (context, state) => const ResultsScreen(),
+        // Nested so going to Results keeps Home underneath for Back.
+        routes: [
+          GoRoute(
+            path: 'results',
+            builder: (context, state) => const ResultsScreen(),
+          ),
+        ],
       ),
       GoRoute(
         path: '/detail/:id',

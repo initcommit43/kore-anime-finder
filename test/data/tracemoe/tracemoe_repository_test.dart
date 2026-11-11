@@ -45,7 +45,7 @@ void main() {
       server.onPost(searchUrl, (s) => s.throws(0, error), data: Matchers.any);
 
   group('search', () {
-    test('uploads the compressed bytes as JPEG, with no parameters', () async {
+    test('uploads the prepared bytes as JPEG, with no parameters', () async {
       late RequestOptions sent;
       dio.interceptors.add(
         InterceptorsWrapper(
@@ -57,7 +57,7 @@ void main() {
       );
       replySearch(200, 'search_empty');
 
-      await repo.search(image);
+      await repo.search(await repo.prepare(image));
 
       expect(compressed, [image]);
       expect(sent.data, [9, 9]);
@@ -151,14 +151,21 @@ void main() {
 
       await expectLater(repo.search(image), throwsA(isA<Offline>()));
     });
+  });
 
-    test('an image over 25 MB after compression is not uploaded', () async {
+  group('prepare', () {
+    test('returns the compressed bytes', () async {
+      expect(await repo.prepare(image), [9, 9]);
+      expect(compressed, [image]);
+    });
+
+    test('over 25 MB after compression throws ImageTooLarge', () async {
       repo = TraceMoeRepository(
         dio,
         compress: (_) async => Uint8List(maxUploadBytes + 1),
       );
 
-      await expectLater(repo.search(image), throwsA(isA<ImageTooLarge>()));
+      await expectLater(repo.prepare(image), throwsA(isA<ImageTooLarge>()));
     });
   });
 
