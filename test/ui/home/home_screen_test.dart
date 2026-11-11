@@ -1,9 +1,9 @@
 import 'dart:io';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:image/image.dart' as img;
 import 'package:kore/domain/search_failure.dart';
 import 'package:kore/domain/search_outcome.dart';
 import 'package:kore/ui/app.dart';
@@ -12,26 +12,6 @@ import 'package:kore/ui/results/results_screen.dart';
 import 'package:kore/ui/search/search_flow.dart';
 
 import '../../fakes.dart';
-
-/// A search flow the test drives directly.
-class ScriptedFlow extends SearchFlow {
-  ScriptedFlow(this.initial);
-
-  final SearchState initial;
-  final started = <File>[];
-  int retries = 0;
-
-  @override
-  SearchState build() => initial;
-
-  void emit(SearchState next) => state = next;
-
-  @override
-  Future<void> startSearch(File image) async => started.add(image);
-
-  @override
-  Future<void> retry() async => retries++;
-}
 
 void main() {
   late ScriptedFlow flow;
@@ -126,7 +106,7 @@ void main() {
       SearchDone(
         SearchResult(
           image: File('picked.png'),
-          uploaded: Uint8List(0),
+          uploaded: img.encodePng(img.Image(width: 1, height: 1)),
           outcome: const NoMatch(),
           media: const {},
         ),
