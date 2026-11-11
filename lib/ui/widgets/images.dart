@@ -30,7 +30,11 @@ class Blur extends StatelessWidget {
             ),
           ),
           if (showLabel)
-            const _Label()
+            // Shrinks to fit small images such as the detail cover.
+            const Padding(
+              padding: EdgeInsets.all(8),
+              child: FittedBox(fit: BoxFit.scaleDown, child: _Label()),
+            )
           else
             const Icon(Icons.visibility_off, color: Colors.white),
         ],
