@@ -31,6 +31,10 @@
                 <data android:mimeType="image/*"/>
             </intent-filter>
         </activity>
+        <!-- Native crop screen for "Crop and try again" (image_cropper). -->
+        <activity
+            android:name="com.yalantis.ucrop.UCropActivity"
+            android:theme="@style/Theme.AppCompat.Light.NoActionBar"/>
         <!-- Don't delete the meta-data below.
              This is used by the Flutter tool to generate GeneratedPluginRegistrant.java -->
         <meta-data
