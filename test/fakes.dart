@@ -5,6 +5,7 @@ import 'dart:typed_data';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:kore/data/anilist/anilist_repository.dart';
 import 'package:kore/data/providers.dart';
+import 'package:kore/data/share_receiver.dart';
 import 'package:kore/data/tracemoe/tracemoe_repository.dart';
 import 'package:kore/domain/episode.dart';
 import 'package:kore/domain/media.dart';
@@ -120,4 +121,15 @@ class ScriptedFlow extends SearchFlow {
 
   @override
   Future<void> retry() async => retries++;
+}
+
+/// Share sheet stand-in: [share] delivers an image like `MainActivity` would.
+class FakeShareReceiver implements ShareReceiver {
+  void Function(File image)? _onShare;
+
+  @override
+  Future<void> start(void Function(File image) onShare) async =>
+      _onShare = onShare;
+
+  void share(File image) => _onShare!(image);
 }
