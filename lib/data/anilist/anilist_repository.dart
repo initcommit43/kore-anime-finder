@@ -61,6 +61,10 @@ class AniListRepository {
     return {for (final id in ids) id: ?_cache[id]};
   }
 
+  /// Media already looked up this session, without a request; null when
+  /// unknown.
+  Media? cached(int id) => _cache[id];
+
   static String _query({required bool withListEntry}) =>
       '''
 query (\$ids: [Int], \$perPage: Int) {

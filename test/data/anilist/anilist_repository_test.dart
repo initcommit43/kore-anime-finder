@@ -141,6 +141,15 @@ void main() {
       expect(media[21]!.title, 'ONE PIECE');
     });
 
+    test('cached returns looked-up media without a request', () async {
+      reply(200, 'media_batch');
+      await repo.lookup([21]);
+
+      expect(repo.cached(21)!.title, 'ONE PIECE');
+      expect(repo.cached(424242), isNull);
+      expect(sent, hasLength(1));
+    });
+
     test('only ids not looked up yet are requested', () async {
       reply(200, 'media_batch');
       await repo.lookup([21]);
