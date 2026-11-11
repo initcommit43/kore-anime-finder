@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
@@ -9,6 +10,7 @@ import 'package:kore/domain/episode.dart';
 import 'package:kore/domain/media.dart';
 import 'package:kore/domain/search_failure.dart';
 import 'package:kore/domain/search_outcome.dart';
+import 'package:kore/ui/search/search_flow.dart';
 
 /// What [FakeTraceMoe.prepare] returns for any image.
 final preparedBytes = Uint8List.fromList([9, 9]);
@@ -99,3 +101,23 @@ Media media(int id, {bool isAdult = false}) => Media(
   episodes: 12,
   format: 'TV',
 );
+
+/// A search flow the test drives directly.
+class ScriptedFlow extends SearchFlow {
+  ScriptedFlow(this.initial);
+
+  final SearchState initial;
+  final started = <File>[];
+  int retries = 0;
+
+  @override
+  SearchState build() => initial;
+
+  void emit(SearchState next) => state = next;
+
+  @override
+  Future<void> startSearch(File image) async => started.add(image);
+
+  @override
+  Future<void> retry() async => retries++;
+}
