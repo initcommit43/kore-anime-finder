@@ -8,7 +8,9 @@ import '../../domain/search_outcome.dart';
 import '../router.dart';
 import '../search/search_flow.dart';
 import '../settings/blur_setting.dart';
+import '../widgets/failure_card.dart';
 import '../widgets/images.dart';
+import 'crop.dart';
 
 class ResultsScreen extends ConsumerWidget {
   const ResultsScreen({super.key});
@@ -25,7 +27,17 @@ class ResultsScreen extends ConsumerWidget {
           result: result,
         ),
         SearchRunning() => const Center(child: CircularProgressIndicator()),
-        _ => const SizedBox.shrink(),
+        // A crop retry that failed.
+        SearchFailed(:final message) => Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: FailureCard(
+              message: message,
+              onRetry: () => ref.read(searchFlowProvider.notifier).retry(),
+            ),
+          ),
+        ),
+        SearchIdle() => const SizedBox.shrink(),
       },
     );
   }
@@ -72,11 +84,30 @@ class _ResultViewState extends ConsumerState<_ResultView> {
           child: yourImage,
         ),
         ...switch (_outcome) {
-          NoMatch() => const [_NoMatch()],
+          NoMatch() => [const _NoMatch(), _cropButton()],
           final Matched matched => _matched(matched),
         },
       ],
     );
+  }
+
+  /// Only on "not sure" and "no match"; never a required first step.
+  Widget _cropButton() => Padding(
+    padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+    child: OutlinedButton.icon(
+      onPressed: _cropAndRetry,
+      icon: const Icon(Icons.crop),
+      label: const Text('Crop and try again'),
+    ),
+  );
+
+  /// Crops this result's image and searches again through the same path as
+  /// any other search. Cancelling leaves the result as it is.
+  Future<void> _cropAndRetry() async {
+    final crop = ref.read(cropImageProvider);
+    final flow = ref.read(searchFlowProvider.notifier);
+    final cropped = await crop(widget.result.image);
+    if (cropped != null) await flow.startSearch(cropped);
   }
 
   List<Widget> _matched(Matched matched) {
@@ -145,6 +176,7 @@ class _ResultViewState extends ConsumerState<_ResultView> {
           ],
         ),
       ),
+      if (!confident) _cropButton(),
       if (matched.alternatives.isNotEmpty) ...[
         Padding(
           padding: const EdgeInsets.fromLTRB(16, 24, 16, 8),

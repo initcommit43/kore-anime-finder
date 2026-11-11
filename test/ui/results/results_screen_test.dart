@@ -5,9 +5,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:kore/domain/media.dart';
+import 'package:kore/domain/search_failure.dart';
 import 'package:kore/domain/search_outcome.dart';
 import 'package:kore/ui/app.dart';
 import 'package:kore/ui/detail/detail_screen.dart';
+import 'package:kore/ui/results/crop.dart';
 import 'package:kore/ui/router.dart';
 import 'package:kore/ui/search/search_flow.dart';
 
@@ -16,6 +18,17 @@ import '../../fakes.dart';
 final onePixelPng = img.encodePng(img.Image(width: 1, height: 1));
 
 void main() {
+  late ScriptedFlow flow;
+
+  /// What the fake crop screen returns; null = cancelled.
+  File? cropped;
+  final cropSources = <File>[];
+
+  setUp(() {
+    cropped = File('cropped.jpg');
+    cropSources.clear();
+  });
+
   Future<void> pumpResult(
     WidgetTester tester,
     List<TraceMatch> matches, {
@@ -31,10 +44,15 @@ void main() {
       outcome: classify(matches),
       media: known,
     );
+    flow = ScriptedFlow(SearchDone(result));
     final container = ProviderContainer(
       overrides: [
         ...fakeRepositories(FakeTraceMoe(), FakeAniList()),
-        searchFlowProvider.overrideWith(() => ScriptedFlow(SearchDone(result))),
+        searchFlowProvider.overrideWith(() => flow),
+        cropImageProvider.overrideWithValue((image) async {
+          cropSources.add(image);
+          return cropped;
+        }),
       ],
     );
     addTearDown(container.dispose);
@@ -143,5 +161,60 @@ void main() {
       tester.widget<DetailScreen>(find.byType(DetailScreen)).anilistId,
       21,
     );
+  });
+
+  group('Crop and try again', () {
+    const crop = 'Crop and try again';
+
+    testWidgets('offered when not sure', (tester) async {
+      await pumpResult(tester, [match(21, 0.82)], known: {21: media(21)});
+      expect(find.text(crop), findsOneWidget);
+    });
+
+    testWidgets('offered on no match', (tester) async {
+      await pumpResult(tester, []);
+      expect(find.text(crop), findsOneWidget);
+    });
+
+    testWidgets('not offered when confident', (tester) async {
+      await pumpResult(tester, [match(21, 0.97)], known: {21: media(21)});
+      expect(find.text(crop), findsNothing);
+    });
+
+    testWidgets('crops the result image and searches the crop', (tester) async {
+      await pumpResult(tester, []);
+
+      await tester.tap(find.text(crop));
+      await tester.pumpAndSettle();
+
+      expect(cropSources.single.path, 'shot.png');
+      expect(flow.started.single.path, 'cropped.jpg');
+    });
+
+    testWidgets('cancelling the crop keeps the result, no search', (
+      tester,
+    ) async {
+      cropped = null;
+      await pumpResult(tester, []);
+
+      await tester.tap(find.text(crop));
+      await tester.pumpAndSettle();
+
+      expect(flow.started, isEmpty);
+      expect(find.text('No match found'), findsOneWidget);
+    });
+
+    testWidgets('a failed retry shows the message and Retry here', (
+      tester,
+    ) async {
+      await pumpResult(tester, []);
+
+      flow.emit(const SearchFailed(Busy()));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Busy, try again in a minute'), findsOneWidget);
+      await tester.tap(find.text('Retry'));
+      expect(flow.retries, 1);
+    });
   });
 }
