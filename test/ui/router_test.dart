@@ -8,9 +8,13 @@ import 'package:kore/ui/results/results_screen.dart';
 import 'package:kore/ui/router.dart';
 import 'package:kore/ui/settings/settings_screen.dart';
 
+import '../fakes.dart';
+
 void main() {
   Future<GoRouter> pumpApp(WidgetTester tester) async {
-    final container = ProviderContainer();
+    final container = ProviderContainer(
+      overrides: fakeRepositories(FakeTraceMoe(), FakeAniList()),
+    );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(container: container, child: const KoreApp()),
