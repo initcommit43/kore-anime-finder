@@ -46,12 +46,18 @@ class TraceMoeRepository {
   final Dio _dio;
   final Future<Uint8List> Function(Uint8List) _compress;
 
-  /// Uploads the whole image, without `cutBorders`, `anilistInfo` or `url`,
-  /// so a search costs exactly 1 quota. Preview URLs in the result expire
-  /// after 300 s; don't cache them.
-  Future<SearchResponse> search(Uint8List image) async {
+  /// Compresses [image] for [search]. Kept separate so a retry re-sends the
+  /// same bytes. Throws [ImageTooLarge] when they're still over the limit.
+  Future<Uint8List> prepare(Uint8List image) async {
     final bytes = await _compress(image);
     if (bytes.length > maxUploadBytes) throw const ImageTooLarge();
+    return bytes;
+  }
+
+  /// Uploads [bytes] from [prepare] as the whole image, without
+  /// `cutBorders`, `anilistInfo` or `url`, so a search costs exactly 1 quota.
+  /// Preview URLs in the result expire after 300 s; don't cache them.
+  Future<SearchResponse> search(Uint8List bytes) async {
     final json = await _guard(
       () => _dio.post<Map<String, dynamic>>(
         '$_base/search',
