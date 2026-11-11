@@ -71,6 +71,9 @@ class FakeAniList implements AniListRepository {
     lookedUp.add(ids);
     return {for (final id in ids) id: ?known[id]};
   }
+
+  @override
+  Media? cached(int id) => known[id];
 }
 
 /// Overrides that keep tests off the network.
