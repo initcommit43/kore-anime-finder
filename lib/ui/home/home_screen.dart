@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import '../../domain/search_failure.dart';
 import '../router.dart';
 import '../search/search_flow.dart';
+import '../widgets/failure_card.dart';
 
 /// Opens the system photo picker; null when the user backs out.
 typedef PickImage = Future<File?> Function();
@@ -67,7 +68,7 @@ class HomeScreen extends ConsumerWidget {
                 ),
               if (search is SearchFailed) ...[
                 const SizedBox(height: 24),
-                _FailureCard(
+                FailureCard(
                   message: search.message,
                   onRetry: () => ref.read(searchFlowProvider.notifier).retry(),
                 ),
@@ -84,36 +85,5 @@ class HomeScreen extends ConsumerWidget {
     final flow = ref.read(searchFlowProvider.notifier);
     final image = await pick();
     if (image != null) await flow.startSearch(image);
-  }
-}
-
-class _FailureCard extends StatelessWidget {
-  const _FailureCard({required this.message, required this.onRetry});
-
-  final FailureMessage message;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    return Card(
-      color: colors.errorContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          children: [
-            Text(
-              message.text,
-              textAlign: TextAlign.center,
-              style: TextStyle(color: colors.onErrorContainer),
-            ),
-            if (message.canRetry) ...[
-              const SizedBox(height: 8),
-              TextButton(onPressed: onRetry, child: const Text('Retry')),
-            ],
-          ],
-        ),
-      ),
-    );
   }
 }
