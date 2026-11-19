@@ -125,16 +125,16 @@ void main() {
     });
   });
 
-  test('a second call while running is ignored', () async {
+  test('a second call while running answers busy and sends nothing', () async {
     traceMoe.gate = Completer();
     traceMoe.replies.add(response([]));
 
     final first = flow().startSearch(image);
     await pumpEventQueue();
-    await flow().startSearch(image);
+    expect(await flow().startSearch(image), SearchStart.busy);
     traceMoe.gate!.complete();
-    await first;
 
+    expect(await first, SearchStart.started);
     expect(traceMoe.prepared, hasLength(1));
     expect(traceMoe.searched, hasLength(1));
     expect(state(), isA<SearchDone>());

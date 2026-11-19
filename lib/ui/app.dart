@@ -24,17 +24,18 @@ class _KoreAppState extends ConsumerState<KoreApp> {
     unawaited(ref.read(shareReceiverProvider).start(_onShare));
   }
 
-  void _onShare(File image) {
+  Future<void> _onShare(File image) async {
     if (!mounted) return;
-    if (ref.read(searchFlowProvider) is SearchRunning) {
+    final start = await ref
+        .read(searchFlowProvider.notifier)
+        .startSearch(image);
+    if (start == SearchStart.busy) {
       _messenger.currentState
         ?..hideCurrentSnackBar()
         ..showSnackBar(
           const SnackBar(content: Text('A search is already running')),
         );
-      return;
     }
-    unawaited(ref.read(searchFlowProvider.notifier).startSearch(image));
   }
 
   @override
