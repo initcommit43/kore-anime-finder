@@ -1,14 +1,10 @@
 import 'dart:async';
-import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
-import 'package:kore/domain/search_outcome.dart';
 import 'package:kore/ui/app.dart';
 import 'package:kore/ui/router.dart';
-import 'package:kore/ui/search/search_flow.dart';
 import 'package:kore/ui/settings/blur_setting.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -20,23 +16,16 @@ void main() {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    final result = SearchResult(
-      image: File('shot.png'),
-      uploaded: img.encodePng(img.Image(width: 1, height: 1)),
-      outcome: classify([match(21, 0.95)]),
-      media: {21: media(21, isAdult: true)},
-    );
+    final traceMoe = FakeTraceMoe();
+    final aniList = FakeAniList()..known[21] = media(21, isAdult: true);
     final container = ProviderContainer(
-      overrides: [
-        ...fakeRepositories(FakeTraceMoe(), FakeAniList()),
-        searchFlowProvider.overrideWith(() => ScriptedFlow(SearchDone(result))),
-      ],
+      overrides: fakeRepositories(traceMoe, aniList),
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(container: container, child: const KoreApp()),
     );
-    container.read(routerProvider).go(Routes.results);
+    await search(container, traceMoe, response([match(21, 0.95)]));
     await tester.pumpAndSettle();
     return container;
   }

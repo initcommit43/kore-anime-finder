@@ -3,52 +3,47 @@ import 'dart:io';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:kore/domain/media.dart';
 import 'package:kore/domain/search_failure.dart';
 import 'package:kore/domain/search_outcome.dart';
 import 'package:kore/ui/app.dart';
 import 'package:kore/ui/detail/detail_screen.dart';
 import 'package:kore/ui/results/crop.dart';
-import 'package:kore/ui/router.dart';
-import 'package:kore/ui/search/search_flow.dart';
 
 import '../../fakes.dart';
 
-final onePixelPng = img.encodePng(img.Image(width: 1, height: 1));
-
 void main() {
-  late ScriptedFlow flow;
+  late FakeTraceMoe traceMoe;
+  late ProviderContainer container;
 
   /// What the fake crop screen returns; null = cancelled.
   File? cropped;
   final cropSources = <File>[];
 
   setUp(() {
-    cropped = File('cropped.jpg');
+    cropped = FakeImage('cropped.jpg');
     cropSources.clear();
   });
 
+  /// The app after a real search that trace.moe answers with [matches] and
+  /// AniList with [known].
   Future<void> pumpResult(
     WidgetTester tester,
     List<TraceMatch> matches, {
-    Map<int, Media> known = const {},
+    List<Media> known = const [],
   }) async {
     // A phone in portrait, so the headline is on screen.
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    final result = SearchResult(
-      image: File('shot.png'),
-      uploaded: onePixelPng,
-      outcome: classify(matches),
-      media: known,
-    );
-    flow = ScriptedFlow(SearchDone(result));
-    final container = ProviderContainer(
+    traceMoe = FakeTraceMoe();
+    final aniList = FakeAniList();
+    for (final m in known) {
+      aniList.known[m.id] = m;
+    }
+    container = ProviderContainer(
       overrides: [
-        ...fakeRepositories(FakeTraceMoe(), FakeAniList()),
-        searchFlowProvider.overrideWith(() => flow),
+        ...fakeRepositories(traceMoe, aniList),
         cropImageProvider.overrideWithValue((image) async {
           cropSources.add(image);
           return cropped;
@@ -59,7 +54,7 @@ void main() {
     await tester.pumpWidget(
       UncontrolledProviderScope(container: container, child: const KoreApp()),
     );
-    container.read(routerProvider).go(Routes.results);
+    await search(container, traceMoe, response(matches));
     await tester.pumpAndSettle();
   }
 
@@ -70,7 +65,7 @@ void main() {
     await pumpResult(
       tester,
       [match(21, 0.97), match(30, 0.62)],
-      known: {21: media(21), 30: media(30)},
+      known: [media(21), media(30)],
     );
 
     expect(find.text('Show 21'), findsOneWidget);
@@ -86,7 +81,7 @@ void main() {
     await pumpResult(
       tester,
       [match(21, 0.82), match(30, 0.70)],
-      known: {21: media(21), 30: media(30)},
+      known: [media(21), media(30)],
     );
 
     expect(find.text('Not sure, possible matches'), findsOneWidget);
@@ -105,7 +100,7 @@ void main() {
     await pumpResult(
       tester,
       [match(21, 0.95)],
-      known: {21: media(21, isAdult: true)},
+      known: [media(21, isAdult: true)],
     );
 
     expect(find.text('Show 21'), findsOneWidget);
@@ -131,7 +126,7 @@ void main() {
     await pumpResult(
       tester,
       [match(21, 0.97), match(30, 0.62)],
-      known: {21: media(21), 30: media(30)},
+      known: [media(21), media(30)],
     );
     expect(top(tester, 'Show 21'), lessThan(top(tester, 'Show 30')));
 
@@ -143,7 +138,7 @@ void main() {
   });
 
   testWidgets('an expired preview shows a placeholder', (tester) async {
-    await pumpResult(tester, [match(21, 0.97)], known: {21: media(21)});
+    await pumpResult(tester, [match(21, 0.97)], known: [media(21)]);
 
     expect(find.text('Preview unavailable'), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -152,7 +147,7 @@ void main() {
   testWidgets('Details opens the detail screen for the main match', (
     tester,
   ) async {
-    await pumpResult(tester, [match(21, 0.97)], known: {21: media(21)});
+    await pumpResult(tester, [match(21, 0.97)], known: [media(21)]);
 
     await tester.tap(find.text('Details'));
     await tester.pumpAndSettle();
@@ -167,7 +162,7 @@ void main() {
     const crop = 'Crop and try again';
 
     testWidgets('offered when not sure', (tester) async {
-      await pumpResult(tester, [match(21, 0.82)], known: {21: media(21)});
+      await pumpResult(tester, [match(21, 0.82)], known: [media(21)]);
       expect(find.text(crop), findsOneWidget);
     });
 
@@ -177,18 +172,20 @@ void main() {
     });
 
     testWidgets('not offered when confident', (tester) async {
-      await pumpResult(tester, [match(21, 0.97)], known: {21: media(21)});
+      await pumpResult(tester, [match(21, 0.97)], known: [media(21)]);
       expect(find.text(crop), findsNothing);
     });
 
     testWidgets('crops the result image and searches the crop', (tester) async {
       await pumpResult(tester, []);
+      traceMoe.replies.add(response([match(21, 0.97)]));
 
       await tester.tap(find.text(crop));
       await tester.pumpAndSettle();
 
       expect(cropSources.single.path, 'shot.png');
-      expect(flow.started.single.path, 'cropped.jpg');
+      expect(traceMoe.preparedPaths, ['shot.png', 'cropped.jpg']);
+      expect(find.text('show-21.mkv'), findsOneWidget);
     });
 
     testWidgets('cancelling the crop keeps the result, no search', (
@@ -200,21 +197,26 @@ void main() {
       await tester.tap(find.text(crop));
       await tester.pumpAndSettle();
 
-      expect(flow.started, isEmpty);
+      expect(traceMoe.preparedPaths, ['shot.png']);
       expect(find.text('No match found'), findsOneWidget);
     });
 
-    testWidgets('a failed retry shows the message and Retry here', (
-      tester,
-    ) async {
+    testWidgets('crop → failure → Retry here → result', (tester) async {
       await pumpResult(tester, []);
+      traceMoe.replies
+        ..add(const Busy())
+        ..add(response([match(21, 0.97)]));
 
-      flow.emit(const SearchFailed(Busy()));
+      await tester.tap(find.text(crop));
+      await tester.pumpAndSettle();
+      expect(find.text('Busy, try again in a minute'), findsOneWidget);
+
+      await tester.tap(find.text('Retry'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Busy, try again in a minute'), findsOneWidget);
-      await tester.tap(find.text('Retry'));
-      expect(flow.retries, 1);
+      expect(traceMoe.preparedPaths, ['shot.png', 'cropped.jpg']);
+      expect(traceMoe.searched, hasLength(3), reason: 'retry re-sends');
+      expect(find.text('show-21.mkv'), findsOneWidget);
     });
   });
 }
