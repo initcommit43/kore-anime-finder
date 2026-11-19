@@ -6,7 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../data/share_receiver.dart';
 import 'router.dart';
-import 'search/search_flow.dart';
+import '../search/search_flow.dart';
 
 class KoreApp extends ConsumerStatefulWidget {
   const KoreApp({super.key});

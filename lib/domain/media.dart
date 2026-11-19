@@ -1,6 +1,5 @@
-import 'add_action.dart';
-
-/// An anime as AniList describes it. A match whose media is missing (AniList
+/// An anime as AniList describes it; the same for every viewer. The viewer's
+/// own List entry is kept apart, in the Media store. A match whose media is missing (AniList
 /// unreachable, or it doesn't know the id) shows the trace.moe filename as
 /// its title and keeps its images blurred.
 class Media {
@@ -14,7 +13,6 @@ class Media {
     required this.status,
     required this.episodes,
     required this.format,
-    this.listEntry,
   });
 
   final int id;
@@ -36,7 +34,4 @@ class Media {
 
   /// AniList's `MediaFormat`, e.g. `TV`, `MOVIE`.
   final String? format;
-
-  /// The viewer's entry. Null when not on their list or not logged in.
-  final ListEntry? listEntry;
 }

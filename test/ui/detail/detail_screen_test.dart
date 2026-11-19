@@ -1,14 +1,9 @@
-import 'dart:io';
-
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:image/image.dart' as img;
 import 'package:kore/domain/media.dart';
-import 'package:kore/domain/search_outcome.dart';
 import 'package:kore/ui/app.dart';
 import 'package:kore/ui/router.dart';
-import 'package:kore/ui/search/search_flow.dart';
 
 import '../../fakes.dart';
 
@@ -33,22 +28,16 @@ void main() {
     addTearDown(tester.view.reset);
     aniList = FakeAniList();
     if (known != null) aniList.known[known.id] = known;
-    final result = SearchResult(
-      image: File('shot.png'),
-      uploaded: img.encodePng(img.Image(width: 1, height: 1)),
-      outcome: classify([match(21, 0.95)]),
-      media: {21: ?known},
-    );
+    final traceMoe = FakeTraceMoe();
     final container = ProviderContainer(
-      overrides: [
-        ...fakeRepositories(FakeTraceMoe(), aniList),
-        searchFlowProvider.overrideWith(() => ScriptedFlow(SearchDone(result))),
-      ],
+      overrides: fakeRepositories(traceMoe, aniList),
     );
     addTearDown(container.dispose);
     await tester.pumpWidget(
       UncontrolledProviderScope(container: container, child: const KoreApp()),
     );
+    await search(container, traceMoe, response([match(21, 0.95)]));
+    await tester.pumpAndSettle();
     container.read(routerProvider).go(Routes.detail(21));
     await tester.pumpAndSettle();
   }
@@ -67,7 +56,7 @@ void main() {
     );
     expect(find.text('Tap to show'), findsNothing);
     expect(find.text('Add to AniList'), findsOneWidget);
-    expect(aniList.lookedUp, isEmpty, reason: 'no new AniList request');
+    expect(aniList.lookedUp, hasLength(1), reason: 'only the search asked');
   });
 
   testWidgets('adult: cover blurred until tapped', (tester) async {
@@ -91,6 +80,6 @@ void main() {
       find.text("Details unavailable: AniList couldn't be reached."),
       findsOneWidget,
     );
-    expect(aniList.lookedUp, isEmpty);
+    expect(aniList.lookedUp, hasLength(1));
   });
 }

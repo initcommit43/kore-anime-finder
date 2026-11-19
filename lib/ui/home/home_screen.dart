@@ -7,7 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../../domain/search_failure.dart';
 import '../router.dart';
-import '../search/search_flow.dart';
+import '../../search/search_flow.dart';
 import '../widgets/failure_card.dart';
 
 /// Opens the system photo picker; null when the user backs out.
