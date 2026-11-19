@@ -3,11 +3,12 @@ import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kore/data/anilist/media_store.dart';
 import 'package:kore/domain/search_failure.dart';
 import 'package:kore/domain/search_outcome.dart';
-import 'package:kore/ui/search/search_flow.dart';
+import 'package:kore/search/search_flow.dart';
 
-import '../../fakes.dart';
+import '../fakes.dart';
 
 void main() {
   late FakeTraceMoe traceMoe;
@@ -44,11 +45,13 @@ void main() {
 
       expect(traceMoe.prepared.single, [1, 2, 3]);
       expect(traceMoe.searched.single, preparedBytes);
-      expect(aniList.lookedUp.single, [21, 30]);
+      expect(aniList.lookedUp.single.ids, [21, 30]);
       final result = (state() as SearchDone).result;
       expect(result.image, image);
       expect(result.uploaded, preparedBytes);
-      expect(result.media.keys, {21, 30});
+      final store = container.read(mediaStoreProvider);
+      expect(store.media(21)!.title, 'Show 21');
+      expect(store.media(30)!.title, 'Show 30');
       final outcome = result.outcome as Matched;
       expect(outcome.confidence, Confidence.confident);
       expect(outcome.main.anilistId, 21);
@@ -83,7 +86,7 @@ void main() {
     await flow().startSearch(image);
 
     final result = (state() as SearchDone).result;
-    expect(result.media, isEmpty);
+    expect(container.read(mediaStoreProvider).media(21), isNull);
     expect((result.outcome as Matched).main.anilistId, 21);
   });
 

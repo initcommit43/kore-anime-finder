@@ -1,17 +1,17 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/providers.dart';
+import '../../data/anilist/media_store.dart';
 import '../../domain/blur.dart';
 import '../../domain/match_labels.dart';
 import '../../domain/media.dart';
 import '../../domain/media_labels.dart';
 import '../../domain/search_outcome.dart';
-import '../search/search_flow.dart';
+import '../../search/search_flow.dart';
 import '../settings/blur_setting.dart';
 import '../widgets/images.dart';
 
-/// One AniList media, from what the search already looked up: no request.
+/// One AniList media, from the Media store: no request of its own.
 class DetailScreen extends ConsumerStatefulWidget {
   const DetailScreen({super.key, required this.anilistId});
 
@@ -38,7 +38,9 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final media = ref.watch(aniListRepositoryProvider).cached(widget.anilistId);
+    final media = ref.watch(
+      mediaStoreProvider.select((store) => store.media(widget.anilistId)),
+    );
     final match = _match();
     final blurred = shouldBlur(
       isAdult: media?.isAdult,

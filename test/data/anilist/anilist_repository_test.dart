@@ -73,7 +73,7 @@ void main() {
 
     final media = await repo.lookup([21, 116589]);
 
-    final onePiece = media[21]!;
+    final onePiece = media[21]!.media;
     expect(onePiece.title, 'ONE PIECE');
     expect(onePiece.coverUrl, contains('bx21'));
     expect(onePiece.isAdult, isFalse);
@@ -82,9 +82,9 @@ void main() {
     expect(onePiece.status, 'RELEASING');
     expect(onePiece.episodes, isNull);
     expect(onePiece.format, 'TV');
-    expect(onePiece.listEntry, isNull);
+    expect(media[21]!.listEntry, isNull);
 
-    final other = media[116589]!;
+    final other = media[116589]!.media;
     expect(other.episodes, 12);
     expect(other.description, isNull);
   });
@@ -94,8 +94,8 @@ void main() {
 
     final media = await repo.lookup([900001, 21]);
 
-    expect(media[900001]!.isAdult, isTrue);
-    expect(media[21]!.isAdult, isFalse);
+    expect(media[900001]!.media.isAdult, isTrue);
+    expect(media[21]!.media.isAdult, isFalse);
   });
 
   test('an id AniList does not return is left out (unknown)', () async {
@@ -130,59 +130,11 @@ void main() {
     expect(sent, isEmpty);
   });
 
-  group('session cache', () {
-    test('ids already looked up are not requested again', () async {
-      reply(200, 'media_batch');
-      await repo.lookup([21, 116589]);
-
-      final media = await repo.lookup([116589, 21]);
-
-      expect(sent, hasLength(1));
-      expect(media[21]!.title, 'ONE PIECE');
-    });
-
-    test('cached returns looked-up media without a request', () async {
-      reply(200, 'media_batch');
-      await repo.lookup([21]);
-
-      expect(repo.cached(21)!.title, 'ONE PIECE');
-      expect(repo.cached(424242), isNull);
-      expect(sent, hasLength(1));
-    });
-
-    test('only ids not looked up yet are requested', () async {
-      reply(200, 'media_batch');
-      await repo.lookup([21]);
-      reply(200, 'media_batch_adult');
-
-      final media = await repo.lookup([21, 900001]);
-
-      expect(sent, hasLength(2));
-      expect((sent.last.data as Map)['variables'], {
-        'ids': [900001],
-        'perPage': 1,
-      });
-      expect(media.keys, unorderedEquals([21, 900001]));
-    });
-
-    test('a failed lookup is tried again next time', () async {
-      failWithConnectionError();
-      await repo.lookup([21]);
-      reply(200, 'media_batch');
-
-      final media = await repo.lookup([21]);
-
-      expect(sent, hasLength(2));
-      expect(media[21]!.title, 'ONE PIECE');
-    });
-  });
-
   group('with the list entry (logged in, M2)', () {
     test('asks for it and parses it', () async {
-      repo = AniListRepository(dio, withListEntry: true);
       reply(200, 'media_batch_with_list_entry');
 
-      final media = await repo.lookup([116589, 21]);
+      final media = await repo.lookup([116589, 21], withListEntry: true);
 
       expect(
         (sent.single.data as Map)['query'] as String,
