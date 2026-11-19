@@ -64,6 +64,15 @@ final searchFlowProvider = NotifierProvider<SearchFlow, SearchState>(
   SearchFlow.new,
 );
 
+/// Whether [SearchFlow.startSearch] took the image.
+enum SearchStart {
+  /// Searched; the future completed when the search finished.
+  started,
+
+  /// Another search was running, so nothing was sent. Answered at once.
+  busy,
+}
+
 /// Runs one search end to end: compress, trace.moe, AniList, classify. One at
 /// a time, no queue.
 class SearchFlow extends Notifier<SearchState> {
@@ -73,13 +82,15 @@ class SearchFlow extends Notifier<SearchState> {
   @override
   SearchState build() => const SearchIdle();
 
-  /// The single entry point for gallery, share and crop retry. Ignored while
-  /// a search is running.
-  Future<void> startSearch(File image) async {
-    if (state is SearchRunning) return;
+  /// The single entry point for gallery, share and crop retry. While a
+  /// search is running it sends nothing and answers [SearchStart.busy]; the
+  /// one-at-a-time rule lives only here.
+  Future<SearchStart> startSearch(File image) async {
+    if (state is SearchRunning) return SearchStart.busy;
     _image = image;
     _prepared = null;
     await _run();
+    return SearchStart.started;
   }
 
   /// Searches again after a failure, re-sending the same compressed bytes.
