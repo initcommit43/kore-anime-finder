@@ -7,8 +7,7 @@ final traceMoeRepositoryProvider = Provider<TraceMoeRepository>(
   (ref) => TraceMoeRepository.create(),
 );
 
-/// One instance for the app, so its session cache also serves the detail
-/// screen.
+/// Only the Media store talks to it; screens read the store.
 final aniListRepositoryProvider = Provider<AniListRepository>(
   (ref) => AniListRepository.create(),
 );

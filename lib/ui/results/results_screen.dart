@@ -2,11 +2,12 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import '../../data/anilist/media_store.dart';
 import '../../domain/blur.dart';
 import '../../domain/match_labels.dart';
 import '../../domain/search_outcome.dart';
 import '../router.dart';
-import '../search/search_flow.dart';
+import '../../search/search_flow.dart';
 import '../settings/blur_setting.dart';
 import '../widgets/failure_card.dart';
 import '../widgets/images.dart';
@@ -61,8 +62,11 @@ class _ResultViewState extends ConsumerState<_ResultView> {
   /// Read once per build; [_blurred] also runs inside lazy list builders.
   bool _blurSetting = true;
 
+  /// Read once per build, like [_blurSetting].
+  late MediaStoreState _store;
+
   bool _blurred(TraceMatch match) => shouldBlur(
-    isAdult: widget.result.media[match.anilistId]?.isAdult,
+    isAdult: _store.media(match.anilistId)?.isAdult,
     blurSetting: _blurSetting,
     revealed: _revealed.contains(match.anilistId),
   );
@@ -70,6 +74,7 @@ class _ResultViewState extends ConsumerState<_ResultView> {
   @override
   Widget build(BuildContext context) {
     _blurSetting = ref.watch(blurAdultProvider);
+    _store = ref.watch(mediaStoreProvider);
     final yourImage = Image.memory(
       widget.result.uploaded,
       fit: BoxFit.contain,
@@ -141,7 +146,7 @@ class _ResultViewState extends ConsumerState<_ResultView> {
               children: [
                 Expanded(
                   child: Text(
-                    matchTitle(main, widget.result.media[main.anilistId]),
+                    matchTitle(main, _store.media(main.anilistId)),
                     style: confident
                         ? textTheme.headlineSmall
                         : textTheme.titleLarge,
@@ -198,7 +203,7 @@ class _ResultViewState extends ConsumerState<_ResultView> {
                 match: alternative,
                 title: matchTitle(
                   alternative,
-                  widget.result.media[alternative.anilistId],
+                  _store.media(alternative.anilistId),
                 ),
                 blurred: _blurred(alternative),
                 onTap: () =>

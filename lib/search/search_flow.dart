@@ -3,19 +3,18 @@ import 'dart:typed_data';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../data/providers.dart';
-import '../../data/tracemoe/tracemoe_repository.dart';
-import '../../domain/media.dart';
-import '../../domain/search_failure.dart';
-import '../../domain/search_outcome.dart';
+import '../data/anilist/media_store.dart';
+import '../data/providers.dart';
+import '../data/tracemoe/tracemoe_repository.dart';
+import '../domain/search_failure.dart';
+import '../domain/search_outcome.dart';
 
-/// Everything the result screen needs from one search.
+/// What one search found. The Media for its matches is in the Media store.
 class SearchResult {
   const SearchResult({
     required this.image,
     required this.uploaded,
     required this.outcome,
-    required this.media,
   });
 
   /// The picked or shared file, for crop retry.
@@ -25,9 +24,6 @@ class SearchResult {
   final Uint8List uploaded;
 
   final SearchOutcome outcome;
-
-  /// AniList media by id. A missing id is unknown: filename as title, blurred.
-  final Map<int, Media> media;
 }
 
 sealed class SearchState {
@@ -107,7 +103,8 @@ class SearchFlow extends Notifier<SearchState> {
       } finally {
         ref.invalidate(quotaProvider);
       }
-      final media = await ref.read(aniListRepositoryProvider).lookup([
+      // Waited for, so Results never shows Media that is still loading.
+      await ref.read(mediaStoreProvider.notifier).lookup([
         for (final m in response.matches) m.anilistId,
       ]);
       state = SearchDone(
@@ -115,7 +112,6 @@ class SearchFlow extends Notifier<SearchState> {
           image: image,
           uploaded: bytes,
           outcome: classify(response.matches),
-          media: media,
         ),
       );
     } on SearchFailure catch (failure) {
