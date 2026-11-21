@@ -2,15 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../data/anilist/media_store.dart';
-import '../../domain/blur.dart';
-import '../../domain/match_labels.dart';
+import '../../domain/match_view.dart';
 import '../../domain/search_outcome.dart';
 import '../router.dart';
 import '../../search/search_flow.dart';
-import '../settings/blur_setting.dart';
 import '../widgets/failure_card.dart';
 import '../widgets/images.dart';
+import '../widgets/revealable_image.dart';
 import 'crop.dart';
 
 class ResultsScreen extends ConsumerWidget {
@@ -22,7 +20,7 @@ class ResultsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: const Text('Result')),
       body: switch (search) {
-        // Keyed so a new search starts with no swaps or reveals.
+        // Keyed so a new search starts with no swaps.
         SearchDone(:final result) => _ResultView(
           key: ObjectKey(result),
           result: result,
@@ -56,25 +54,12 @@ class _ResultView extends ConsumerStatefulWidget {
 class _ResultViewState extends ConsumerState<_ResultView> {
   late SearchOutcome _outcome = widget.result.outcome;
 
-  /// AniList ids whose images the user tapped to show.
-  final _revealed = <int>{};
-
-  /// Read once per build; [_blurred] also runs inside lazy list builders.
-  bool _blurSetting = true;
-
-  /// Read once per build, like [_blurSetting].
-  late MediaStoreState _store;
-
-  bool _blurred(TraceMatch match) => shouldBlur(
-    isAdult: _store.media(match.anilistId)?.isAdult,
-    blurSetting: _blurSetting,
-    revealed: _revealed.contains(match.anilistId),
-  );
+  /// Read once per build; also used inside lazy list builders.
+  late MatchViews _views;
 
   @override
   Widget build(BuildContext context) {
-    _blurSetting = ref.watch(blurAdultProvider);
-    _store = ref.watch(mediaStoreProvider);
+    _views = MatchViews.watch(ref);
     final yourImage = Image.memory(
       widget.result.uploaded,
       fit: BoxFit.contain,
@@ -117,17 +102,19 @@ class _ResultViewState extends ConsumerState<_ResultView> {
 
   List<Widget> _matched(Matched matched) {
     final main = matched.main;
-    final blurred = _blurred(main);
+    final view = _views.of(main);
     final confident = matched.confidence == Confidence.confident;
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
 
     return [
-      _Frame(
-        onTap: blurred
-            ? () => setState(() => _revealed.add(main.anilistId))
-            : () => openFullScreen(context, StillImage(main.imageUrl)),
-        child: Blur(blurred: blurred, child: StillImage(main.imageUrl)),
+      AspectRatio(
+        aspectRatio: 16 / 9,
+        child: RevealableImage(
+          anilistId: main.anilistId,
+          url: main.imageUrl,
+          blurred: view.blurred,
+        ),
       ),
       Padding(
         padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
@@ -146,18 +133,18 @@ class _ResultViewState extends ConsumerState<_ResultView> {
               children: [
                 Expanded(
                   child: Text(
-                    matchTitle(main, _store.media(main.anilistId)),
+                    view.title,
                     style: confident
                         ? textTheme.headlineSmall
                         : textTheme.titleLarge,
                   ),
                 ),
                 const SizedBox(width: 12),
-                _SimilarityBadge(main.similarity, confident: confident),
+                _SimilarityBadge(view.similarity!, confident: confident),
               ],
             ),
             const SizedBox(height: 4),
-            Text(matchPosition(main), style: textTheme.titleMedium),
+            Text(view.position!, style: textTheme.titleMedium),
             const SizedBox(height: 16),
             Row(
               children: [
@@ -201,11 +188,8 @@ class _ResultViewState extends ConsumerState<_ResultView> {
               final alternative = matched.alternatives[i];
               return _AlternativeCard(
                 match: alternative,
-                title: matchTitle(
-                  alternative,
-                  _store.media(alternative.anilistId),
-                ),
-                blurred: _blurred(alternative),
+                view: _views.of(alternative),
+                // Swaps even when blurred; revealing happens in the main slot.
                 onTap: () =>
                     setState(() => _outcome = matched.swap(alternative)),
               );
@@ -243,7 +227,7 @@ class _Frame extends StatelessWidget {
 class _SimilarityBadge extends StatelessWidget {
   const _SimilarityBadge(this.similarity, {required this.confident});
 
-  final double similarity;
+  final String similarity;
   final bool confident;
 
   @override
@@ -260,7 +244,7 @@ class _SimilarityBadge extends StatelessWidget {
       child: Padding(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
         child: Text(
-          similarityLabel(similarity),
+          similarity,
           style: TextStyle(color: foreground, fontWeight: FontWeight.w600),
         ),
       ),
@@ -271,14 +255,12 @@ class _SimilarityBadge extends StatelessWidget {
 class _AlternativeCard extends StatelessWidget {
   const _AlternativeCard({
     required this.match,
-    required this.title,
-    required this.blurred,
+    required this.view,
     required this.onTap,
   });
 
   final TraceMatch match;
-  final String title;
-  final bool blurred;
+  final MatchView view;
   final VoidCallback onTap;
 
   @override
@@ -297,7 +279,7 @@ class _AlternativeCard extends StatelessWidget {
               child: AspectRatio(
                 aspectRatio: 16 / 9,
                 child: Blur(
-                  blurred: blurred,
+                  blurred: view.blurred,
                   showLabel: false,
                   child: StillImage(match.imageUrl, compact: true),
                 ),
@@ -305,12 +287,12 @@ class _AlternativeCard extends StatelessWidget {
             ),
             const SizedBox(height: 6),
             Text(
-              title,
+              view.title,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
               style: textTheme.bodyMedium,
             ),
-            Text(similarityLabel(match.similarity), style: textTheme.bodySmall),
+            Text(view.similarity!, style: textTheme.bodySmall),
           ],
         ),
       ),

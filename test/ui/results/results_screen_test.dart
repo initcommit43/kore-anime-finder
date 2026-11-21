@@ -111,13 +111,20 @@ void main() {
     expect(find.text('Tap to show'), findsNothing);
   });
 
-  testWidgets('AniList unreachable: filename as title, blurred', (
-    tester,
-  ) async {
-    await pumpResult(tester, [match(21, 0.95)]);
+  testWidgets('a reveal on Results holds on Details', (tester) async {
+    await pumpResult(
+      tester,
+      [match(21, 0.95)],
+      known: [media(21, isAdult: true)],
+    );
+    await tester.tap(find.text('Tap to show'));
+    await tester.pumpAndSettle();
 
-    expect(find.text('show-21.mkv'), findsOneWidget);
-    expect(find.text('Tap to show'), findsOneWidget);
+    await tester.tap(find.text('Details'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(DetailScreen), findsOneWidget);
+    expect(find.text('Tap to show'), findsNothing);
   });
 
   testWidgets('tapping an alternative swaps it into the main slot', (

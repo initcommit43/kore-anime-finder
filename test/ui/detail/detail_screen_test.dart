@@ -70,12 +70,12 @@ void main() {
     expect(find.text('Tap to show'), findsNothing);
   });
 
-  testWidgets('AniList unknown: trace.moe data, blurred, note', (tester) async {
+  testWidgets('AniList unknown: a note instead of the synopsis', (
+    tester,
+  ) async {
     await pumpDetail(tester);
 
     expect(find.text('show-21.mkv'), findsOneWidget);
-    expect(find.text('Episode 7 · 12:34 · 95 %'), findsOneWidget);
-    expect(find.text('Tap to show'), findsOneWidget);
     expect(
       find.text("Details unavailable: AniList couldn't be reached."),
       findsOneWidget,

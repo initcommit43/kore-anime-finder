@@ -2,51 +2,36 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/anilist/media_store.dart';
-import '../../domain/blur.dart';
-import '../../domain/match_labels.dart';
+import '../../domain/match_view.dart';
 import '../../domain/media.dart';
 import '../../domain/media_labels.dart';
 import '../../domain/search_outcome.dart';
 import '../../search/search_flow.dart';
-import '../settings/blur_setting.dart';
-import '../widgets/images.dart';
+import '../widgets/revealable_image.dart';
 
 /// One AniList media, from the Media store: no request of its own.
-class DetailScreen extends ConsumerStatefulWidget {
+class DetailScreen extends ConsumerWidget {
   const DetailScreen({super.key, required this.anilistId});
 
   final int anilistId;
 
-  @override
-  ConsumerState<DetailScreen> createState() => _DetailScreenState();
-}
-
-class _DetailScreenState extends ConsumerState<DetailScreen> {
-  bool _revealed = false;
-
   /// The trace.moe match for this id in the current result, if any.
-  TraceMatch? _match() {
+  TraceMatch? _match(WidgetRef ref) {
     final search = ref.watch(searchFlowProvider);
     if (search is! SearchDone) return null;
     final outcome = search.result.outcome;
     if (outcome is! Matched) return null;
     for (final m in [outcome.main, ...outcome.alternatives]) {
-      if (m.anilistId == widget.anilistId) return m;
+      if (m.anilistId == anilistId) return m;
     }
     return null;
   }
 
   @override
-  Widget build(BuildContext context) {
-    final media = ref.watch(
-      mediaStoreProvider.select((store) => store.media(widget.anilistId)),
-    );
-    final match = _match();
-    final blurred = shouldBlur(
-      isAdult: media?.isAdult,
-      blurSetting: ref.watch(blurAdultProvider),
-      revealed: _revealed,
-    );
+  Widget build(BuildContext context, WidgetRef ref) {
+    final media = ref.watch(mediaStoreProvider).media(anilistId);
+    final match = _match(ref);
+    final view = MatchViews.watch(ref).forId(anilistId, match);
     return Scaffold(
       appBar: AppBar(title: const Text('Details')),
       body: ListView(
@@ -61,18 +46,20 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                   borderRadius: BorderRadius.circular(8),
                   child: AspectRatio(
                     aspectRatio: 2 / 3,
-                    child: _Cover(
-                      media: media,
-                      match: match,
-                      blurred: blurred,
-                      onReveal: () => setState(() => _revealed = true),
+                    // Without AniList, the trace.moe still is the only
+                    // picture there is.
+                    child: RevealableImage(
+                      anilistId: anilistId,
+                      url: media?.coverUrl ?? match?.imageUrl,
+                      blurred: view.blurred,
+                      compact: true,
                     ),
                   ),
                 ),
               ),
               const SizedBox(width: 16),
               Expanded(
-                child: _Header(media: media, match: match),
+                child: _Header(media: media, view: view),
               ),
             ],
           ),
@@ -93,68 +80,28 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
   }
 }
 
-class _Cover extends StatelessWidget {
-  const _Cover({
-    required this.media,
-    required this.match,
-    required this.blurred,
-    required this.onReveal,
-  });
-
-  final Media? media;
-  final TraceMatch? match;
-  final bool blurred;
-  final VoidCallback onReveal;
-
-  @override
-  Widget build(BuildContext context) {
-    // Without AniList, the trace.moe still is the only picture there is.
-    final url = media?.coverUrl ?? match?.imageUrl;
-    final image = url == null
-        ? const ImagePlaceholder()
-        : StillImage(url, compact: true);
-    return GestureDetector(
-      onTap: blurred
-          ? onReveal
-          : url == null
-          ? null
-          : () => openFullScreen(context, StillImage(url)),
-      child: Blur(blurred: blurred, child: image),
-    );
-  }
-}
-
 class _Header extends StatelessWidget {
-  const _Header({required this.media, required this.match});
+  const _Header({required this.media, required this.view});
 
   final Media? media;
-  final TraceMatch? match;
+  final MatchView view;
 
   @override
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final media = this.media;
-    final match = this.match;
     final info = media == null ? '' : mediaInfo(media);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(
-          match == null
-              ? media?.title ?? 'Unknown anime'
-              : matchTitle(match, media),
-          style: textTheme.titleLarge,
-        ),
+        Text(view.title, style: textTheme.titleLarge),
         if (info.isNotEmpty) ...[
           const SizedBox(height: 4),
           Text(info, style: textTheme.bodyMedium),
         ],
-        if (match != null) ...[
+        if (view.positionAndSimilarity case final line?) ...[
           const SizedBox(height: 4),
-          Text(
-            '${matchPosition(match)} · ${similarityLabel(match.similarity)}',
-            style: textTheme.bodySmall,
-          ),
+          Text(line, style: textTheme.bodySmall),
         ],
         if (media != null && media.genres.isNotEmpty) ...[
           const SizedBox(height: 8),
