@@ -10,27 +10,6 @@ import '../providers.dart';
 import 'anilist.dart';
 import 'login.dart';
 
-/// What is known about the viewer's List entry for one Media.
-sealed class ListEntryState {
-  const ListEntryState();
-}
-
-/// Not asked yet, the request failed, or logged out. Never the same as
-/// [NotOnList]: "Add to AniList" must not guess from it.
-class ListEntryUnknown extends ListEntryState {
-  const ListEntryUnknown();
-}
-
-class NotOnList extends ListEntryState {
-  const NotOnList();
-}
-
-class OnList extends ListEntryState {
-  const OnList(this.entry);
-
-  final ListEntry entry;
-}
-
 /// Everything known this session, by AniList id.
 @immutable
 class MediaStoreState {
@@ -109,6 +88,24 @@ class MediaStore extends Notifier<MediaStoreState> {
         if (entriesValid)
           for (final f in result.found.values) f.media.id: f.listEntry,
       },
+    );
+  }
+
+  /// Saves to the viewer's list; the entry changes here only once AniList
+  /// has saved it. Throws an [AniListFailure] when the save fails.
+  Future<void> save(
+    int mediaId, {
+    required ListStatus status,
+    int? progress,
+  }) async {
+    final loginChanges = _loginChanges;
+    final entry = await ref
+        .read(aniListProvider)
+        .save(mediaId, status: status, progress: progress);
+    if (loginChanges != _loginChanges) return;
+    state = MediaStoreState._(
+      media: state._media,
+      listEntries: {...state._listEntries, mediaId: entry},
     );
   }
 }
