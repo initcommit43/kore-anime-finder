@@ -183,6 +183,46 @@ void main() {
       await expectLater(repo.viewer(), throwsA(isA<AniListLoggedOut>()));
       expect(rejected, ['abc']);
     });
+
+    test('saves an entry and returns it as AniList saved it', () async {
+      reply(200, 'save_entry');
+
+      final entry = await repo.save(
+        116589,
+        status: ListStatus.watching,
+        progress: 7,
+      );
+
+      final body = sent.single.data as Map<String, dynamic>;
+      expect(body['query'], contains('SaveMediaListEntry'));
+      expect(body['variables'], {
+        'mediaId': 116589,
+        'status': 'CURRENT',
+        'progress': 7,
+      });
+      expect(entry.status, ListStatus.watching);
+      expect(entry.progress, 7);
+    });
+
+    test('saving without progress leaves it out of the request', () async {
+      reply(200, 'save_entry');
+
+      await repo.save(116589, status: ListStatus.rewatching);
+
+      expect((sent.single.data as Map)['variables'], {
+        'mediaId': 116589,
+        'status': 'REPEATING',
+      });
+    });
+
+    test('a failed save throws', () async {
+      reply(429, 'error_429');
+
+      await expectLater(
+        repo.save(116589, status: ListStatus.watching),
+        throwsA(isA<AniListBusy>()),
+      );
+    });
   });
 
   group('failures', () {

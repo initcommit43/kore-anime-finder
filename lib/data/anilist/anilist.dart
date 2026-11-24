@@ -19,4 +19,12 @@ abstract interface class AniList {
 
   /// The logged-in viewer's profile.
   Future<Viewer> viewer();
+
+  /// Adds [mediaId] to the viewer's list or updates its entry, and returns
+  /// the entry as AniList saved it. A null [progress] leaves it unchanged.
+  Future<ListEntry> save(
+    int mediaId, {
+    required ListStatus status,
+    int? progress,
+  });
 }

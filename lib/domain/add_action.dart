@@ -9,6 +9,27 @@ class ListEntry {
   final int progress;
 }
 
+/// What is known about the viewer's List entry for one Media.
+sealed class ListEntryState {
+  const ListEntryState();
+}
+
+/// Not asked yet, the request failed, or logged out. Never the same as
+/// [NotOnList]: "Add to AniList" must not guess from it.
+class ListEntryUnknown extends ListEntryState {
+  const ListEntryUnknown();
+}
+
+class NotOnList extends ListEntryState {
+  const NotOnList();
+}
+
+class OnList extends ListEntryState {
+  const OnList(this.entry);
+
+  final ListEntry entry;
+}
+
 /// What "Add to AniList" offers. It never moves progress backwards.
 sealed class AddAction {
   const AddAction();
@@ -72,3 +93,12 @@ AddAction decideAddAction({
         : entry.status,
   );
 }
+
+String statusLabel(ListStatus status) => switch (status) {
+  ListStatus.watching => 'Watching',
+  ListStatus.planning => 'Planning',
+  ListStatus.completed => 'Completed',
+  ListStatus.dropped => 'Dropped',
+  ListStatus.paused => 'Paused',
+  ListStatus.rewatching => 'Rewatching',
+};

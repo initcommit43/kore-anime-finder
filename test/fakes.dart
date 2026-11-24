@@ -140,6 +140,26 @@ class FakeAniList implements AniList {
     _check(viewerFailing);
     return viewerProfile;
   }
+
+  /// Thrown by [save] when set.
+  AniListFailure? saveFailure;
+
+  final saved = <({int mediaId, ListStatus status, int? progress})>[];
+
+  @override
+  Future<ListEntry> save(
+    int mediaId, {
+    required ListStatus status,
+    int? progress,
+  }) async {
+    saved.add((mediaId: mediaId, status: status, progress: progress));
+    _check(false);
+    if (saveFailure case final failure?) throw failure;
+    return entries[mediaId] = ListEntry(
+      status: status,
+      progress: progress ?? entries[mediaId]?.progress ?? 0,
+    );
+  }
 }
 
 class MemoryTokenStore implements TokenStore {

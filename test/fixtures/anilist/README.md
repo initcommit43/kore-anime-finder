@@ -6,4 +6,4 @@ test, so it has no file.
 
 `error_invalid_token.json` and `error_unauthorized.json` are real AniList responses: the first
 for a bad token (HTTP 400), the second for a `Viewer` query without one (HTTP 401).
-`viewer.json` is hand-written.
+`viewer.json` and `save_entry.json` are hand-written.
