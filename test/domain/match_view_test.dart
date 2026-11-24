@@ -26,13 +26,11 @@ typedef Row = (
   Media? media,
   bool blurSetting,
   bool revealed,
-  // title, position, similarity, blurred
   (String, String?, String?, bool) shows,
 );
 
 void main() {
   final rows = <Row>[
-    // Blurring.
     (
       'known, not adult',
       ep7,
@@ -89,7 +87,6 @@ void main() {
       false,
       ('show-21.mkv', 'Episode 7 · 12:34', '94 %', false),
     ),
-    // Detail opened for a Media that isn't in the result.
     (
       'no match, known',
       null,
@@ -106,7 +103,6 @@ void main() {
       false,
       ('Unknown anime', null, null, true),
     ),
-    // Labels.
     (
       'a range of episodes',
       at([3, 4], 61),

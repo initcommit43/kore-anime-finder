@@ -4,17 +4,11 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../domain/add_action.dart';
+import '../../domain/anilist_failure.dart';
 import '../../domain/media.dart';
 import '../providers.dart';
-
-/// Whether requests to AniList carry a token. Stand-in until ticket 15's
-/// Viewer replaces it: always logged out.
-final loggedInProvider = NotifierProvider<LoggedIn, bool>(LoggedIn.new);
-
-class LoggedIn extends Notifier<bool> {
-  @override
-  bool build() => false;
-}
+import 'anilist.dart';
+import 'login.dart';
 
 /// What is known about the viewer's List entry for one Media.
 sealed class ListEntryState {
@@ -61,18 +55,21 @@ class MediaStoreState {
         };
 }
 
-/// The Media store: what Kore knows this session about each anime, its Media
-/// and the viewer's List entry. Media is kept for the session; List entries
-/// are dropped when the login changes and fetched again for the new viewer.
-/// Results and Detail read from here, never from the repository.
+/// Media and List entries by AniList id, for this session. List entries are
+/// dropped and fetched again when the login changes.
 final mediaStoreProvider = NotifierProvider<MediaStore, MediaStoreState>(
   MediaStore.new,
 );
 
 class MediaStore extends Notifier<MediaStoreState> {
+  /// Bumped on every login or logout, so a response that arrives after one
+  /// can't store List entries that belong to someone else.
+  int _loginChanges = 0;
+
   @override
   MediaStoreState build() {
-    ref.listen(loggedInProvider, (_, loggedIn) {
+    ref.listen(loginProvider.select((s) => s is LoggedIn), (_, loggedIn) {
+      _loginChanges++;
       // The entries belonged to whoever was logged in before.
       state = MediaStoreState._(media: state._media);
       if (loggedIn) unawaited(lookup(state._media.keys.toList()));
@@ -84,7 +81,7 @@ class MediaStore extends Notifier<MediaStoreState> {
   /// when logged in also those whose List entry is unknown. Ids it couldn't
   /// get stay unknown; a later lookup tries again. Never throws.
   Future<void> lookup(List<int> ids) async {
-    final loggedIn = ref.read(loggedInProvider);
+    final loggedIn = ref.read(loginProvider) is LoggedIn;
     final missing = {
       for (final id in ids)
         if (!state._media.containsKey(id) ||
@@ -92,20 +89,25 @@ class MediaStore extends Notifier<MediaStoreState> {
           id,
     }.toList();
     if (missing.isEmpty) return;
-    final found = await ref
-        .read(aniListRepositoryProvider)
-        .lookup(missing, withListEntry: loggedIn);
+    final loginChanges = _loginChanges;
+    final LookupResult result;
+    try {
+      result = await ref.read(aniListProvider).lookup(missing);
+    } on AniListFailure {
+      return;
+    }
     // Logged out (or in) while asking: these entries aren't the viewer's.
-    final entriesValid = loggedIn && ref.read(loggedInProvider);
+    final entriesValid =
+        result.withListEntries && loginChanges == _loginChanges;
     state = MediaStoreState._(
       media: {
         ...state._media,
-        for (final f in found.values) f.media.id: f.media,
+        for (final f in result.found.values) f.media.id: f.media,
       },
       listEntries: {
         ...state._listEntries,
         if (entriesValid)
-          for (final f in found.values) f.media.id: f.listEntry,
+          for (final f in result.found.values) f.media.id: f.listEntry,
       },
     );
   }

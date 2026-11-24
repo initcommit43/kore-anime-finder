@@ -21,9 +21,7 @@ class ShareReceiver {
     try {
       final initial = await _channel.invokeMethod<String>('getInitialShare');
       if (initial != null) onShare(File(initial));
-    } on MissingPluginException {
-      // No native side (tests, other platforms): nothing can be shared.
-    }
+    } on MissingPluginException catch (_) {}
   }
 }
 

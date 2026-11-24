@@ -15,3 +15,11 @@ flutter pub get
 flutter test
 flutter run
 ```
+
+AniList login needs your own API client. Create one at https://anilist.co/settings/developer with the redirect URL `kore://auth`, put its id in `dart_defines.json` (ignored by git):
+
+```json
+{ "ANILIST_CLIENT_ID": "12345" }
+```
+
+and run with `flutter run --dart-define-from-file=dart_defines.json`. Without it, everything but login works.
