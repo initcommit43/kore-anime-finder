@@ -169,7 +169,7 @@ Media media(int id, {bool isAdult = false}) => Media(
   format: 'TV',
 );
 
-/// Share sheet stand-in: [share] delivers an image like `MainActivity` would.
+/// [share] delivers an image as if another app shared it.
 class FakeShareReceiver implements ShareReceiver {
   void Function(File image)? _onShare;
 

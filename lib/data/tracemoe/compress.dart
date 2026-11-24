@@ -4,7 +4,7 @@ import 'dart:typed_data';
 
 import 'package:image/image.dart' as img;
 
-/// Long edge after compression (PLAN §9 q4: tune against real searches).
+/// Long edge after compression.
 const maxLongEdge = 1280;
 const jpegQuality = 85;
 
