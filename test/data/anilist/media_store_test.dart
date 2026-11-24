@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kore/data/anilist/login.dart';
 import 'package:kore/data/anilist/media_store.dart';
 import 'package:kore/domain/add_action.dart';
 
@@ -7,19 +8,20 @@ import '../../fakes.dart';
 
 void main() {
   late FakeAniList aniList;
-  late FakeLoggedIn login;
   late ProviderContainer container;
 
-  void start({bool loggedIn = false}) {
-    login = FakeLoggedIn(initial: loggedIn);
+  Future<void> start({bool loggedIn = false}) async {
     container = ProviderContainer.test(
-      overrides: [
-        ...fakeRepositories(FakeTraceMoe(), aniList),
-        loggedInProvider.overrideWith(() => login),
-      ],
+      overrides: fakeRepositories(
+        FakeTraceMoe(),
+        aniList,
+        tokens: MemoryTokenStore(loggedIn ? 'saved-token' : null),
+      ),
     );
     // Keep it alive and its login listener running, like a screen would.
     container.listen(mediaStoreProvider, (_, _) {});
+    await pumpEventQueue();
+    aniList.lookedUp.clear();
   }
 
   setUp(() {
@@ -31,9 +33,7 @@ void main() {
 
   MediaStore store() => container.read(mediaStoreProvider.notifier);
   MediaStoreState state() => container.read(mediaStoreProvider);
-
-  /// Lets the refetch that a login change starts finish.
-  Future<void> settle() => pumpEventQueue();
+  Login login() => container.read(loginProvider.notifier);
 
   group('logged out', () {
     setUp(start);
@@ -43,7 +43,7 @@ void main() {
 
       expect(aniList.lookedUp, hasLength(1));
       expect(aniList.lookedUp.single.ids, unorderedEquals([21, 30]));
-      expect(aniList.lookedUp.single.withListEntry, isFalse);
+      expect(aniList.lookedUp.single.withListEntries, isFalse);
       expect(state().media(21)!.title, 'Show 21');
       expect(state().listEntry(21), isA<ListEntryUnknown>());
     });
@@ -91,7 +91,7 @@ void main() {
       () async {
         await store().lookup([21, 30]);
 
-        expect(aniList.lookedUp.single.withListEntry, isTrue);
+        expect(aniList.lookedUp.single.withListEntries, isTrue);
         final entry = (state().listEntry(21) as OnList).entry;
         expect(entry.status, ListStatus.watching);
         expect(entry.progress, 4);
@@ -122,8 +122,8 @@ void main() {
     test('logging out clears List entries but keeps Media', () async {
       await store().lookup([21, 30]);
 
-      login.set(false);
-      await settle();
+      await login().logout();
+      await pumpEventQueue();
 
       expect(state().listEntry(21), isA<ListEntryUnknown>());
       expect(state().listEntry(30), isA<ListEntryUnknown>());
@@ -133,11 +133,24 @@ void main() {
 
     test('entries arriving after a logout are dropped', () async {
       final lookup = store().lookup([21]);
-      login.set(false);
+      await login().logout();
       await lookup;
 
       expect(state().media(21), isNotNull);
       expect(state().listEntry(21), isA<ListEntryUnknown>());
+    });
+
+    test('a rejected token logs out and clears List entries', () async {
+      await store().lookup([21]);
+      expect(state().listEntry(21), isA<OnList>());
+      aniList.revoked.add('saved-token');
+
+      await store().lookup([99]);
+      await pumpEventQueue();
+
+      expect(container.read(loginProvider), isA<LoggedOut>());
+      expect(state().listEntry(21), isA<ListEntryUnknown>());
+      expect(state().media(21), isNotNull);
     });
   });
 
@@ -150,19 +163,19 @@ void main() {
       await store().lookup([30]);
       expect(state().listEntry(21), isA<ListEntryUnknown>());
 
-      login.set(true);
-      await settle();
+      await login().login();
+      await pumpEventQueue();
 
       expect(aniList.lookedUp, hasLength(3));
       expect(aniList.lookedUp.last.ids, unorderedEquals([21, 30]));
-      expect(aniList.lookedUp.last.withListEntry, isTrue);
+      expect(aniList.lookedUp.last.withListEntries, isTrue);
       expect(state().listEntry(21), isA<OnList>());
       expect(state().listEntry(30), isA<NotOnList>());
     });
 
     test('with nothing looked up yet, sends nothing', () async {
-      login.set(true);
-      await settle();
+      await login().login();
+      await pumpEventQueue();
 
       expect(aniList.lookedUp, isEmpty);
     });
@@ -170,8 +183,8 @@ void main() {
     test('the next search asks for List entries of known Media', () async {
       await store().lookup([21]);
       aniList.failing = true;
-      login.set(true);
-      await settle();
+      await login().login();
+      await pumpEventQueue();
       expect(state().listEntry(21), isA<ListEntryUnknown>());
 
       aniList.failing = false;

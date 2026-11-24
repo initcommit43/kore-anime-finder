@@ -1,67 +1,104 @@
 import 'package:dio/dio.dart';
 
 import '../../domain/add_action.dart';
+import '../../domain/anilist_failure.dart';
 import '../../domain/media.dart';
+import '../../domain/viewer.dart';
+import 'anilist.dart';
 
-/// One anime as AniList returned it, with the viewer's List entry when it was
-/// asked for (null then means: not on their list).
-typedef Lookup = ({Media media, ListEntry? listEntry});
+/// AniList's GraphQL API. The rate limit is 30 requests a minute, so ids
+/// are batched into one request.
+class AniListRepository implements AniList {
+  AniListRepository(
+    this._dio, {
+    required String? Function() token,
+    required void Function(String token) onRejected,
+  }) : _token = token {
+    _dio.interceptors.add(_TokenInterceptor(token, onRejected));
+  }
 
-/// AniList's GraphQL API. Rate limit is currently 30 requests/min, so callers
-/// batch ids into one request. Remembering what came back is the Media
-/// store's job, not this one's.
-class AniListRepository {
-  AniListRepository(this._dio);
-
-  factory AniListRepository.create() => AniListRepository(
-    Dio(
-      BaseOptions(
-        connectTimeout: const Duration(seconds: 10),
-        receiveTimeout: const Duration(seconds: 15),
-      ),
+  static Dio createDio() => Dio(
+    BaseOptions(
+      connectTimeout: const Duration(seconds: 10),
+      receiveTimeout: const Duration(seconds: 15),
     ),
   );
 
   static const _url = 'https://graphql.anilist.co';
 
-  /// `Page` returns at most 50; trace.moe returns about 10 results.
+  /// AniList's `Page` returns at most 50.
   static const maxPerPage = 50;
 
   final Dio _dio;
+  final String? Function() _token;
 
-  /// Media for [ids] in one request (at most [maxPerPage] distinct ids), by
-  /// id. [withListEntry] also asks for the viewer's List entry; only set it
-  /// when requests carry a token. Ids AniList doesn't return are left out.
-  /// Never throws: on any failure the result is empty.
-  Future<Map<int, Lookup>> lookup(
-    List<int> ids, {
-    bool withListEntry = false,
-  }) async {
+  @override
+  Future<LookupResult> lookup(List<int> ids) => _guard(() async {
     final wanted = {...ids}.take(maxPerPage).toList();
-    if (wanted.isEmpty) return const {};
+    if (wanted.isEmpty) {
+      return (found: const <int, Lookup>{}, withListEntries: false);
+    }
+    final (:data, :sentToken) = await _post(
+      _mediaQuery(withListEntry: _token() != null),
+      {'ids': wanted, 'perPage': wanted.length},
+    );
+    final page = data['Page'] as Map<String, dynamic>;
+    final found = [
+      for (final json in page['media'] as List<dynamic>)
+        _lookup(json as Map<String, dynamic>),
+    ];
+    return (
+      found: {for (final f in found) f.media.id: f},
+      withListEntries: sentToken && _token() != null,
+    );
+  });
+
+  @override
+  Future<Viewer> viewer() => _guard(() async {
+    final (:data, sentToken: _) = await _post(_viewerQuery, const {});
+    final json = data['Viewer'] as Map<String, dynamic>;
+    return Viewer(
+      name: json['name'] as String,
+      avatarUrl:
+          (json['avatar'] as Map<String, dynamic>?)?['medium'] as String?,
+    );
+  });
+
+  Future<({Map<String, dynamic> data, bool sentToken})> _post(
+    String query,
+    Map<String, Object?> variables,
+  ) async {
+    final response = await _dio.post<Map<String, dynamic>>(
+      _url,
+      data: {'query': query, 'variables': variables},
+    );
+    final body = response.data!;
+    if (body['errors'] case final List<dynamic> errors when errors.isNotEmpty) {
+      throw const AniListFailed();
+    }
+    return (
+      data: body['data'] as Map<String, dynamic>,
+      sentToken: response.requestOptions.headers.containsKey('Authorization'),
+    );
+  }
+
+  static Future<T> _guard<T>(Future<T> Function() call) async {
     try {
-      final response = await _dio.post<Map<String, dynamic>>(
-        _url,
-        data: {
-          'query': _query(withListEntry: withListEntry),
-          'variables': {'ids': wanted, 'perPage': wanted.length},
-        },
-      );
-      final data = response.data!['data'] as Map<String, dynamic>?;
-      final page = data?['Page'] as Map<String, dynamic>?;
-      final found = [
-        for (final json in (page?['media'] as List<dynamic>? ?? const []))
-          _lookup(json as Map<String, dynamic>),
-      ];
-      return {for (final f in found) f.media.id: f};
+      return await call();
+    } on AniListFailure {
+      rethrow;
+    } on DioException catch (e) {
+      if (e.error case final AniListFailure failure) throw failure;
+      if (e.response?.statusCode == 429) throw const AniListBusy();
+      throw const AniListFailed();
     } catch (_) {
-      // Anything goes wrong (offline, 429, GraphQL error, unexpected shape):
-      // the ids stay unknown and the UI falls back.
-      return const {};
+      throw const AniListFailed();
     }
   }
 
-  static String _query({required bool withListEntry}) =>
+  static const _viewerQuery = '{ Viewer { name avatar { medium } } }';
+
+  static String _mediaQuery({required bool withListEntry}) =>
       '''
 query (\$ids: [Int], \$perPage: Int) {
   Page(perPage: \$perPage) {
@@ -99,5 +136,42 @@ query (\$ids: [Int], \$perPage: Int) {
     'DROPPED': ListStatus.dropped,
     'PAUSED': ListStatus.paused,
     'REPEATING': ListStatus.rewatching,
+  };
+}
+
+class _TokenInterceptor extends Interceptor {
+  _TokenInterceptor(this._token, this._onRejected);
+
+  final String? Function() _token;
+  final void Function(String token) _onRejected;
+
+  @override
+  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
+    if (_token() case final token?) {
+      options.headers['Authorization'] = 'Bearer $token';
+    }
+    handler.next(options);
+  }
+
+  @override
+  void onError(DioException err, ErrorInterceptorHandler handler) {
+    final sent = err.requestOptions.headers['Authorization'];
+    if (sent is String && _isRejection(err.response)) {
+      _onRejected(sent.substring('Bearer '.length));
+      handler.next(err.copyWith(error: const AniListLoggedOut()));
+      return;
+    }
+    handler.next(err);
+  }
+
+  /// AniList answers a bad token with 400 "Invalid token", not 401.
+  static bool _isRejection(Response<dynamic>? response) => switch (response) {
+    Response(statusCode: 401) => true,
+    Response(
+      statusCode: 400,
+      data: {'errors': [{'message': 'Invalid token'}, ...]},
+    ) =>
+      true,
+    _ => false,
   };
 }
