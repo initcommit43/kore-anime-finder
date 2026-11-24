@@ -7,16 +7,19 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
-import 'package:kore/data/anilist/anilist_repository.dart';
-import 'package:kore/data/anilist/media_store.dart';
+import 'package:kore/data/anilist/anilist.dart';
+import 'package:kore/data/anilist/login.dart';
+
 import 'package:kore/data/providers.dart';
 import 'package:kore/data/share_receiver.dart';
 import 'package:kore/data/tracemoe/tracemoe_repository.dart';
 import 'package:kore/domain/add_action.dart';
+import 'package:kore/domain/anilist_failure.dart';
 import 'package:kore/domain/episode.dart';
 import 'package:kore/domain/media.dart';
 import 'package:kore/domain/search_failure.dart';
 import 'package:kore/domain/search_outcome.dart';
+import 'package:kore/domain/viewer.dart';
 import 'package:kore/search/search_flow.dart';
 import 'package:kore/ui/app.dart';
 
@@ -82,49 +85,112 @@ class FakeTraceMoe implements TraceMoeRepository {
   }
 }
 
-class FakeAniList implements AniListRepository {
+/// Like the real repository, it sends the current login token and asks for
+/// List entries only when there is one.
+class FakeAniList implements AniList {
   /// Media it knows; other ids are unknown.
   final known = <int, Media>{};
 
   /// The viewer's list; a known id missing here is not on the list.
   final entries = <int, ListEntry>{};
 
-  /// When set, every lookup fails (empty result), like the real one offline.
+  /// When set, lookups throw [AniListFailed], as when offline.
   bool failing = false;
 
-  final lookedUp = <({List<int> ids, bool withListEntry})>[];
+  /// When set, fetching the viewer throws [AniListFailed].
+  bool viewerFailing = false;
+
+  /// Tokens AniList treats as revoked: a call with one logs out.
+  final revoked = <String>{};
+
+  Viewer viewerProfile = const Viewer(name: 'Kana', avatarUrl: null);
+
+  final lookedUp = <({List<int> ids, bool withListEntries})>[];
+  int viewerCalls = 0;
+
+  late String? Function() _token;
+  late void Function(String token) _onRejected;
+
+  void _check(bool failing) {
+    if (_token() case final token? when revoked.contains(token)) {
+      _onRejected(token);
+      throw const AniListLoggedOut();
+    }
+    if (failing) throw const AniListFailed();
+  }
 
   @override
-  Future<Map<int, Lookup>> lookup(
-    List<int> ids, {
-    bool withListEntry = false,
-  }) async {
-    lookedUp.add((ids: ids, withListEntry: withListEntry));
-    if (failing) return const {};
-    return {
-      for (final id in ids)
-        if (known[id] case final media?)
-          id: (media: media, listEntry: withListEntry ? entries[id] : null),
-    };
+  Future<LookupResult> lookup(List<int> ids) async {
+    final withListEntries = _token() != null;
+    lookedUp.add((ids: ids, withListEntries: withListEntries));
+    _check(failing);
+    return (
+      found: {
+        for (final id in ids)
+          if (known[id] case final media?)
+            id: (media: media, listEntry: withListEntries ? entries[id] : null),
+      },
+      withListEntries: withListEntries,
+    );
+  }
+
+  @override
+  Future<Viewer> viewer() async {
+    viewerCalls++;
+    _check(viewerFailing);
+    return viewerProfile;
   }
 }
 
-/// The login stand-in, switchable from tests.
-class FakeLoggedIn extends LoggedIn {
-  FakeLoggedIn({this.initial = false});
+class MemoryTokenStore implements TokenStore {
+  MemoryTokenStore([this.token]);
 
-  final bool initial;
+  String? token;
 
   @override
-  bool build() => initial;
+  Future<String?> read() async => token;
 
-  void set(bool loggedIn) => state = loggedIn;
+  @override
+  Future<void> write(String token) async => this.token = token;
+
+  @override
+  Future<void> clear() async => token = null;
 }
 
-/// Overrides that keep tests off the network.
-List<Override> fakeRepositories(FakeTraceMoe traceMoe, FakeAniList aniList) => [
+/// AniList's login page. By default the viewer approves and AniList
+/// redirects with [token]; null [token] means they closed the page.
+class FakeBrowser {
+  String? token = 'new-token';
+  final opened = <Uri>[];
+
+  Future<String?> call(Uri url) async {
+    opened.add(url);
+    final token = this.token;
+    return token == null
+        ? null
+        : 'kore://auth#access_token=$token&token_type=Bearer&expires_in=31536000';
+  }
+}
+
+/// Overrides that keep tests off the network and the device's storage.
+/// Logged out unless [tokens] holds a saved token.
+List<Override> fakeRepositories(
+  FakeTraceMoe traceMoe,
+  FakeAniList aniList, {
+  MemoryTokenStore? tokens,
+  FakeBrowser? browser,
+  String clientId = '1234',
+}) => [
   traceMoeRepositoryProvider.overrideWithValue(traceMoe),
-  aniListRepositoryProvider.overrideWithValue(aniList),
+  aniListProvider.overrideWith(
+    (ref) => aniList
+      .._token = (() => ref.read(loginProvider.notifier).token)
+      .._onRejected = ((token) =>
+          ref.read(loginProvider.notifier).rejected(token)),
+  ),
+  tokenStoreProvider.overrideWithValue(tokens ?? MemoryTokenStore()),
+  browserLoginProvider.overrideWithValue((browser ?? FakeBrowser()).call),
+  aniListClientIdProvider.overrideWithValue(clientId),
 ];
 
 /// The container behind a pumped [KoreApp].

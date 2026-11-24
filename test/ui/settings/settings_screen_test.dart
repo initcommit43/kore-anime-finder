@@ -80,7 +80,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.textContaining('trace.moe', findRichText: true), findsOne);
-    expect(find.textContaining('AniList', findRichText: true), findsOne);
+    expect(
+      find.textContaining('anime data from AniList', findRichText: true),
+      findsOne,
+    );
     expect(find.textContaining('non-commercial', findRichText: true), findsOne);
   });
 }

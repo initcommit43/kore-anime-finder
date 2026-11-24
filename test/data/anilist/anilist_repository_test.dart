@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:kore/data/anilist/anilist_repository.dart';
 import 'package:kore/domain/add_action.dart';
+import 'package:kore/domain/anilist_failure.dart';
 
 Object? fixture(String name) =>
     jsonDecode(File('test/fixtures/anilist/$name.json').readAsStringSync());
@@ -13,15 +14,20 @@ Object? fixture(String name) =>
 const url = 'https://graphql.anilist.co';
 
 void main() {
-  late Dio dio;
   late DioAdapter server;
   late AniListRepository repo;
   late List<RequestOptions> sent;
+  late List<String> rejected;
+  String? token;
 
   setUp(() {
-    dio = Dio();
+    final dio = Dio();
     server = DioAdapter(dio: dio);
     sent = [];
+    rejected = [];
+    token = null;
+    repo = AniListRepository(dio, token: () => token, onRejected: rejected.add);
+    // After the token interceptor, so it sees the headers as sent.
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -30,7 +36,6 @@ void main() {
         },
       ),
     );
-    repo = AniListRepository(dio);
   });
 
   void reply(int status, String name) => server.onPost(
@@ -51,99 +56,170 @@ void main() {
     data: Matchers.any,
   );
 
-  test('asks for all ids in one request, without the list entry', () async {
-    reply(200, 'media_batch');
+  group('logged out', () {
+    test('asks for all ids in one request, without List entries', () async {
+      reply(200, 'media_batch');
 
-    await repo.lookup([21, 116589, 21]);
+      final result = await repo.lookup([21, 116589, 21]);
 
-    expect(sent, hasLength(1));
-    final body = sent.single.data as Map<String, dynamic>;
-    expect(body['variables'], {
-      'ids': [21, 116589],
-      'perPage': 2,
+      expect(sent, hasLength(1));
+      expect(sent.single.headers, isNot(contains('Authorization')));
+      final body = sent.single.data as Map<String, dynamic>;
+      expect(body['variables'], {
+        'ids': [21, 116589],
+        'perPage': 2,
+      });
+      final query = body['query'] as String;
+      expect(query, contains('media(id_in: \$ids)'));
+      expect(query, contains('isAdult'));
+      expect(query, isNot(contains('mediaListEntry')));
+      expect(result.withListEntries, isFalse);
     });
-    final query = body['query'] as String;
-    expect(query, contains('media(id_in: \$ids)'));
-    expect(query, contains('isAdult'));
-    expect(query, isNot(contains('mediaListEntry')));
+
+    test('parses a normal batch', () async {
+      reply(200, 'media_batch');
+
+      final found = (await repo.lookup([21, 116589])).found;
+
+      final onePiece = found[21]!.media;
+      expect(onePiece.title, 'ONE PIECE');
+      expect(onePiece.coverUrl, contains('bx21'));
+      expect(onePiece.isAdult, isFalse);
+      expect(onePiece.description, startsWith('Gold Roger'));
+      expect(onePiece.genres, ['Action', 'Adventure', 'Comedy']);
+      expect(onePiece.status, 'RELEASING');
+      expect(onePiece.episodes, isNull);
+      expect(onePiece.format, 'TV');
+      expect(found[21]!.listEntry, isNull);
+
+      final other = found[116589]!.media;
+      expect(other.episodes, 12);
+      expect(other.description, isNull);
+    });
+
+    test('marks an adult title as adult', () async {
+      reply(200, 'media_batch_adult');
+
+      final found = (await repo.lookup([900001, 21])).found;
+
+      expect(found[900001]!.media.isAdult, isTrue);
+      expect(found[21]!.media.isAdult, isFalse);
+    });
+
+    test('an id AniList does not return is left out (unknown)', () async {
+      reply(200, 'media_batch');
+
+      final found = (await repo.lookup([21, 116589, 424242])).found;
+
+      expect(found.keys, unorderedEquals([21, 116589]));
+    });
+
+    test('no ids sends no request', () async {
+      expect((await repo.lookup([])).found, isEmpty);
+      expect(sent, isEmpty);
+    });
+
+    test('a 401 without a token is not a rejected token', () async {
+      reply(401, 'error_unauthorized');
+
+      await expectLater(repo.viewer(), throwsA(isA<AniListFailed>()));
+      expect(rejected, isEmpty);
+    });
   });
 
-  test('parses a normal batch', () async {
-    reply(200, 'media_batch');
+  group('logged in', () {
+    setUp(() => token = 'abc');
 
-    final media = await repo.lookup([21, 116589]);
-
-    final onePiece = media[21]!.media;
-    expect(onePiece.title, 'ONE PIECE');
-    expect(onePiece.coverUrl, contains('bx21'));
-    expect(onePiece.isAdult, isFalse);
-    expect(onePiece.description, startsWith('Gold Roger'));
-    expect(onePiece.genres, ['Action', 'Adventure', 'Comedy']);
-    expect(onePiece.status, 'RELEASING');
-    expect(onePiece.episodes, isNull);
-    expect(onePiece.format, 'TV');
-    expect(media[21]!.listEntry, isNull);
-
-    final other = media[116589]!.media;
-    expect(other.episodes, 12);
-    expect(other.description, isNull);
-  });
-
-  test('marks an adult title as adult', () async {
-    reply(200, 'media_batch_adult');
-
-    final media = await repo.lookup([900001, 21]);
-
-    expect(media[900001]!.media.isAdult, isTrue);
-    expect(media[21]!.media.isAdult, isFalse);
-  });
-
-  test('an id AniList does not return is left out (unknown)', () async {
-    reply(200, 'media_batch');
-
-    final media = await repo.lookup([21, 116589, 424242]);
-
-    expect(media.keys, unorderedEquals([21, 116589]));
-    expect(media[424242], isNull);
-  });
-
-  test('429 gives an empty result instead of throwing', () async {
-    reply(429, 'error_429');
-
-    expect(await repo.lookup([21]), isEmpty);
-  });
-
-  test('a GraphQL error gives an empty result', () async {
-    reply(200, 'error_graphql');
-
-    expect(await repo.lookup([21]), isEmpty);
-  });
-
-  test('no connection gives an empty result', () async {
-    failWithConnectionError();
-
-    expect(await repo.lookup([21]), isEmpty);
-  });
-
-  test('no ids sends no request', () async {
-    expect(await repo.lookup([]), isEmpty);
-    expect(sent, isEmpty);
-  });
-
-  group('with the list entry (logged in, M2)', () {
-    test('asks for it and parses it', () async {
+    test('sends the token and asks for List entries', () async {
       reply(200, 'media_batch_with_list_entry');
 
-      final media = await repo.lookup([116589, 21], withListEntry: true);
+      final result = await repo.lookup([116589, 21]);
 
+      expect(sent.single.headers['Authorization'], 'Bearer abc');
       expect(
         (sent.single.data as Map)['query'] as String,
         contains('mediaListEntry { id status progress }'),
       );
-      final entry = media[116589]!.listEntry!;
+      expect(result.withListEntries, isTrue);
+      final entry = result.found[116589]!.listEntry!;
       expect(entry.status, ListStatus.watching);
       expect(entry.progress, 4);
-      expect(media[21]!.listEntry, isNull);
+      expect(result.found[21]!.listEntry, isNull);
+    });
+
+    test('the token is read per request, nothing is rebuilt', () async {
+      reply(200, 'media_batch');
+      await repo.lookup([21]);
+
+      token = null;
+      await repo.lookup([21]);
+
+      expect(sent[0].headers['Authorization'], 'Bearer abc');
+      expect(sent[1].headers, isNot(contains('Authorization')));
+    });
+
+    test('fetches the viewer', () async {
+      reply(200, 'viewer');
+
+      final viewer = await repo.viewer();
+
+      expect(viewer.name, 'Kana');
+      expect(viewer.avatarUrl, endsWith('default.png'));
+    });
+
+    test(
+      '400 "Invalid token": reports the token and throws logged out',
+      () async {
+        reply(400, 'error_invalid_token');
+
+        await expectLater(repo.lookup([21]), throwsA(isA<AniListLoggedOut>()));
+        expect(rejected, ['abc']);
+      },
+    );
+
+    test('401: reports the token and throws logged out', () async {
+      reply(401, 'error_unauthorized');
+
+      await expectLater(repo.viewer(), throwsA(isA<AniListLoggedOut>()));
+      expect(rejected, ['abc']);
+    });
+  });
+
+  group('failures', () {
+    test('429 is busy', () async {
+      reply(429, 'error_429');
+
+      await expectLater(repo.lookup([21]), throwsA(isA<AniListBusy>()));
+    });
+
+    test('a GraphQL error fails', () async {
+      reply(200, 'error_graphql');
+
+      await expectLater(repo.lookup([21]), throwsA(isA<AniListFailed>()));
+    });
+
+    test('a 500 fails', () async {
+      reply(500, 'error_graphql');
+
+      await expectLater(repo.lookup([21]), throwsA(isA<AniListFailed>()));
+    });
+
+    test('no connection fails', () async {
+      failWithConnectionError();
+
+      await expectLater(repo.lookup([21]), throwsA(isA<AniListFailed>()));
+    });
+
+    test('a response of unexpected shape fails', () async {
+      server.onPost(
+        url,
+        (s) => s.reply(200, {
+          'data': {'Page': 3},
+        }),
+        data: Matchers.any,
+      );
+
+      await expectLater(repo.lookup([21]), throwsA(isA<AniListFailed>()));
     });
   });
 }

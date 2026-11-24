@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../data/anilist/login.dart';
 import '../data/share_receiver.dart';
 import 'router.dart';
 import '../search/search_flow.dart';
@@ -44,6 +45,15 @@ class _KoreAppState extends ConsumerState<KoreApp> {
     // Here rather than on Home: searches also start from share and crop retry.
     ref.listen(searchFlowProvider, (_, next) {
       if (next is SearchDone) router.go(Routes.results);
+    });
+    ref.listen(loginProvider, (previous, next) {
+      if (next is LoggedOut && next.rejected && previous is! LoggedOut) {
+        _messenger.currentState
+          ?..hideCurrentSnackBar()
+          ..showSnackBar(
+            const SnackBar(content: Text('Logged out, log in again')),
+          );
+      }
     });
     return MaterialApp.router(
       title: 'Kore',
