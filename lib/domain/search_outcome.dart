@@ -68,8 +68,7 @@ class Matched extends SearchOutcome {
 
 const maxAlternatives = 3;
 
-/// Similarity from which the top result counts as the answer (PLAN §9 q5:
-/// tune against real searches).
+/// Similarity from which the top result counts as the answer.
 const confidentThreshold = 0.90;
 
 SearchOutcome classify(List<TraceMatch> matches) {

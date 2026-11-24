@@ -156,7 +156,6 @@ class _ResultViewState extends ConsumerState<_ResultView> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                // Enabled by ticket 16 (or "Open on AniList" if OAuth is cut).
                 const Expanded(
                   child: FilledButton(
                     onPressed: null,

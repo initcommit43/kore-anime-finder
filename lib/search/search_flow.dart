@@ -82,9 +82,7 @@ class SearchFlow extends Notifier<SearchState> {
   @override
   SearchState build() => const SearchIdle();
 
-  /// The single entry point for gallery, share and crop retry. While a
-  /// search is running it sends nothing and answers [SearchStart.busy]; the
-  /// one-at-a-time rule lives only here.
+  /// While a search is running it sends nothing and answers [SearchStart.busy].
   Future<SearchStart> startSearch(File image) async {
     if (state is SearchRunning) return SearchStart.busy;
     _image = image;

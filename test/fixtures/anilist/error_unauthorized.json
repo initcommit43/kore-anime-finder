@@ -1,0 +1,6 @@
+{
+  "errors": [
+    { "message": "Unauthorized.", "status": 401, "locations": [{ "line": 1, "column": 3 }] }
+  ],
+  "data": { "Viewer": null }
+}

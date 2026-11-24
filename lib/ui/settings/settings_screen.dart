@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../../data/anilist/login.dart';
 import 'blur_setting.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -15,7 +16,8 @@ class SettingsScreen extends ConsumerWidget {
       appBar: AppBar(title: const Text('Settings')),
       body: ListView(
         children: [
-          // The AniList login row goes here (ticket 15).
+          const _AniListLogin(),
+          const Divider(),
           SwitchListTile(
             title: const Text('Blur adult images'),
             subtitle: const Text(
@@ -30,6 +32,87 @@ class SettingsScreen extends ConsumerWidget {
           const _Credits(),
         ],
       ),
+    );
+  }
+}
+
+class _AniListLogin extends ConsumerStatefulWidget {
+  const _AniListLogin();
+
+  @override
+  ConsumerState<_AniListLogin> createState() => _AniListLoginState();
+}
+
+class _AniListLoginState extends ConsumerState<_AniListLogin> {
+  bool _loggingIn = false;
+
+  Future<void> _login() async {
+    setState(() => _loggingIn = true);
+    final result = await ref.read(loginProvider.notifier).login();
+    if (!mounted) return;
+    setState(() => _loggingIn = false);
+    if (result == LoginResult.failed) {
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(content: Text("Couldn't log in to AniList")),
+        );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final login = ref.watch(loginProvider);
+    final configured = ref.watch(aniListClientIdProvider).isNotEmpty;
+    const progress = SizedBox.square(
+      dimension: 24,
+      child: CircularProgressIndicator(strokeWidth: 2),
+    );
+    return switch (login) {
+      LoginLoading() => const ListTile(
+        leading: Icon(Icons.account_circle),
+        title: Text('AniList'),
+        trailing: progress,
+      ),
+      LoggedOut(:final rejected) => ListTile(
+        leading: const Icon(Icons.account_circle),
+        title: const Text('Log in to AniList'),
+        subtitle: Text(
+          !configured
+              ? "Login isn't set up in this build"
+              : rejected
+              ? 'Logged out, log in again'
+              : 'See which shows are on your list',
+        ),
+        enabled: configured && !_loggingIn,
+        trailing: _loggingIn ? progress : null,
+        onTap: _login,
+      ),
+      LoggedIn(:final viewer) => ListTile(
+        leading: _Avatar(viewer?.avatarUrl),
+        title: Text(viewer?.name ?? 'AniList'),
+        subtitle: const Text('Logged in to AniList'),
+        trailing: TextButton(
+          onPressed: () => ref.read(loginProvider.notifier).logout(),
+          child: const Text('Log out'),
+        ),
+      ),
+    };
+  }
+}
+
+class _Avatar extends StatelessWidget {
+  const _Avatar(this.url);
+
+  final String? url;
+
+  @override
+  Widget build(BuildContext context) {
+    final url = this.url;
+    return CircleAvatar(
+      foregroundImage: url == null ? null : NetworkImage(url),
+      onForegroundImageError: url == null ? null : (_, _) {},
+      child: const Icon(Icons.person),
     );
   }
 }

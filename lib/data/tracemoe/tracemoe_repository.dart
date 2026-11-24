@@ -75,7 +75,7 @@ class TraceMoeRepository {
     );
   }
 
-  /// Free: calling it doesn't use quota (checked 2026-11-10).
+  /// Doesn't count against the quota.
   Future<Quota> me() async {
     final json = await _guard(
       () => _dio.get<Map<String, dynamic>>('$_base/me'),

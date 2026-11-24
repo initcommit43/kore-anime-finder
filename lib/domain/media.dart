@@ -1,7 +1,4 @@
-/// An anime as AniList describes it; the same for every viewer. The viewer's
-/// own List entry is kept apart, in the Media store. A match whose media is missing (AniList
-/// unreachable, or it doesn't know the id) shows the trace.moe filename as
-/// its title and keeps its images blurred.
+/// An anime as AniList describes it.
 class Media {
   const Media({
     required this.id,
@@ -17,7 +14,6 @@ class Media {
 
   final int id;
 
-  /// Romaji (PLAN §7 row 10).
   final String title;
   final String? coverUrl;
   final bool isAdult;
