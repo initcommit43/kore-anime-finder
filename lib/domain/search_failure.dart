@@ -1,5 +1,4 @@
-/// Why a trace.moe search failed. The repository layer produces it, so the
-/// rest of the app never sees a raw `DioException`.
+/// Why a trace.moe search failed.
 sealed class SearchFailure implements Exception {
   const SearchFailure();
 

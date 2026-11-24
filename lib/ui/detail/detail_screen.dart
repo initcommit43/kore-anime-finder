@@ -9,7 +9,7 @@ import '../../domain/search_outcome.dart';
 import '../../search/search_flow.dart';
 import '../widgets/revealable_image.dart';
 
-/// One AniList media, from the Media store: no request of its own.
+/// One AniList media, from the Media store.
 class DetailScreen extends ConsumerWidget {
   const DetailScreen({super.key, required this.anilistId});
 
@@ -64,7 +64,6 @@ class DetailScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16),
-          // Enabled by ticket 16 (or "Open on AniList" if OAuth is cut).
           const FilledButton(onPressed: null, child: Text('Add to AniList')),
           const SizedBox(height: 24),
           if (media == null)

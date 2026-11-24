@@ -41,7 +41,7 @@ class MatchViews {
   );
 }
 
-/// The one place a blurred image is tapped. Blurred: a tap reveals
+/// Blurred: a tap reveals
 /// [anilistId]. Clear: a tap opens it full screen. No [url]: a placeholder.
 class RevealableImage extends ConsumerWidget {
   const RevealableImage({
