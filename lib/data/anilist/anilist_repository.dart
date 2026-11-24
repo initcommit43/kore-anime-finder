@@ -64,6 +64,20 @@ class AniListRepository implements AniList {
     );
   });
 
+  @override
+  Future<ListEntry> save(
+    int mediaId, {
+    required ListStatus status,
+    int? progress,
+  }) => _guard(() async {
+    final (:data, sentToken: _) = await _post(_saveMutation, {
+      'mediaId': mediaId,
+      'status': _aniListStatus[status],
+      'progress': ?progress,
+    });
+    return _listEntry(data['SaveMediaListEntry'] as Map<String, dynamic>)!;
+  });
+
   Future<({Map<String, dynamic> data, bool sentToken})> _post(
     String query,
     Map<String, Object?> variables,
@@ -108,14 +122,21 @@ query (\$ids: [Int], \$perPage: Int) {
   }
 }''';
 
-  static Lookup _lookup(Map<String, dynamic> j) => (
-    media: _media(j),
-    listEntry: switch (j['mediaListEntry']) {
-      {'status': final String status, 'progress': final int progress} =>
-        ListEntry(status: _listStatus[status]!, progress: progress),
-      _ => null,
-    },
-  );
+  static const _saveMutation = r'''
+mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int) {
+  SaveMediaListEntry(mediaId: $mediaId, status: $status, progress: $progress) {
+    id status progress
+  }
+}''';
+
+  static Lookup _lookup(Map<String, dynamic> j) =>
+      (media: _media(j), listEntry: _listEntry(j['mediaListEntry']));
+
+  static ListEntry? _listEntry(Object? j) => switch (j) {
+    {'status': final String status, 'progress': final int progress} =>
+      ListEntry(status: _listStatus[status]!, progress: progress),
+    _ => null,
+  };
 
   static Media _media(Map<String, dynamic> j) => Media(
     id: j['id'] as int,
@@ -136,6 +157,10 @@ query (\$ids: [Int], \$perPage: Int) {
     'DROPPED': ListStatus.dropped,
     'PAUSED': ListStatus.paused,
     'REPEATING': ListStatus.rewatching,
+  };
+
+  static final _aniListStatus = {
+    for (final MapEntry(:key, :value) in _listStatus.entries) value: key,
   };
 }
 

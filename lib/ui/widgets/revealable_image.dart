@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/anilist/login.dart';
 import '../../data/anilist/media_store.dart';
 import '../../domain/match_view.dart';
 import '../../domain/search_outcome.dart';
@@ -24,11 +25,17 @@ class MatchViews {
   MatchViews.watch(WidgetRef ref)
     : _store = ref.watch(mediaStoreProvider),
       _blurSetting = ref.watch(blurAdultProvider),
-      _revealed = ref.watch(revealedProvider);
+      _revealed = ref.watch(revealedProvider),
+      _loggedIn = switch (ref.watch(loginProvider)) {
+        LoginLoading() => null,
+        LoggedOut() => false,
+        LoggedIn() => true,
+      };
 
   final MediaStoreState _store;
   final bool _blurSetting;
   final Set<int> _revealed;
+  final bool? _loggedIn;
 
   MatchView of(TraceMatch match) => forId(match.anilistId, match);
 
@@ -38,6 +45,8 @@ class MatchViews {
     media: _store.media(anilistId),
     blurSetting: _blurSetting,
     revealed: _revealed.contains(anilistId),
+    loggedIn: _loggedIn,
+    listEntry: _store.listEntry(anilistId),
   );
 }
 
