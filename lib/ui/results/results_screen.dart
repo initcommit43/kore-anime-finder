@@ -6,6 +6,7 @@ import '../../domain/match_view.dart';
 import '../../domain/search_outcome.dart';
 import '../router.dart';
 import '../../search/search_flow.dart';
+import '../widgets/add_to_anilist.dart';
 import '../widgets/failure_card.dart';
 import '../widgets/images.dart';
 import '../widgets/revealable_image.dart';
@@ -156,10 +157,11 @@ class _ResultViewState extends ConsumerState<_ResultView> {
                   ),
                 ),
                 const SizedBox(width: 12),
-                const Expanded(
-                  child: FilledButton(
-                    onPressed: null,
-                    child: Text('Add to AniList'),
+                Expanded(
+                  child: AddToAniListButton(
+                    anilistId: main.anilistId,
+                    title: view.title,
+                    add: view.add,
                   ),
                 ),
               ],

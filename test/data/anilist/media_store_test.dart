@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kore/data/anilist/login.dart';
 import 'package:kore/data/anilist/media_store.dart';
 import 'package:kore/domain/add_action.dart';
+import 'package:kore/domain/anilist_failure.dart';
 
 import '../../fakes.dart';
 
@@ -191,6 +192,41 @@ void main() {
       await store().lookup([21]);
 
       expect(state().listEntry(21), isA<OnList>());
+    });
+  });
+
+  group('save', () {
+    setUp(() => start(loggedIn: true));
+
+    test('shows the saved entry once AniList confirms it', () async {
+      await store().lookup([30]);
+      expect(state().listEntry(30), isA<NotOnList>());
+
+      await store().save(30, status: ListStatus.watching, progress: 7);
+
+      final entry = (state().listEntry(30) as OnList).entry;
+      expect(entry.status, ListStatus.watching);
+      expect(entry.progress, 7);
+      expect(aniList.lookedUp, hasLength(1), reason: 'no refetch needed');
+    });
+
+    test('a failed save throws and leaves the entry as it was', () async {
+      await store().lookup([30]);
+      aniList.saveFailure = const AniListBusy();
+
+      await expectLater(
+        store().save(30, status: ListStatus.watching, progress: 7),
+        throwsA(isA<AniListBusy>()),
+      );
+      expect(state().listEntry(30), isA<NotOnList>());
+    });
+
+    test('a save that lands after a logout is not stored', () async {
+      final save = store().save(30, status: ListStatus.watching);
+      await login().logout();
+      await save;
+
+      expect(state().listEntry(30), isA<ListEntryUnknown>());
     });
   });
 }

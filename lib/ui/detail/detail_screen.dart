@@ -7,6 +7,7 @@ import '../../domain/media.dart';
 import '../../domain/media_labels.dart';
 import '../../domain/search_outcome.dart';
 import '../../search/search_flow.dart';
+import '../widgets/add_to_anilist.dart';
 import '../widgets/revealable_image.dart';
 
 /// One AniList media, from the Media store.
@@ -64,7 +65,11 @@ class DetailScreen extends ConsumerWidget {
             ],
           ),
           const SizedBox(height: 16),
-          const FilledButton(onPressed: null, child: Text('Add to AniList')),
+          AddToAniListButton(
+            anilistId: anilistId,
+            title: view.title,
+            add: view.add,
+          ),
           const SizedBox(height: 24),
           if (media == null)
             const _Unavailable()

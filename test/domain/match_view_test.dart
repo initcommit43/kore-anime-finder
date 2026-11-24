@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kore/domain/add_action.dart';
 import 'package:kore/domain/episode.dart';
 import 'package:kore/domain/match_view.dart';
 import 'package:kore/domain/media.dart';
@@ -152,6 +153,8 @@ void main() {
         media: media,
         blurSetting: blurSetting,
         revealed: revealed,
+        loggedIn: false,
+        listEntry: const ListEntryUnknown(),
       );
       expect((view.title, view.position, view.similarity, view.blurred), shows);
     });
@@ -163,7 +166,88 @@ void main() {
       media: known,
       blurSetting: true,
       revealed: false,
+      loggedIn: false,
+      listEntry: const ListEntryUnknown(),
     );
     expect(view.positionAndSimilarity, 'Episode 7 · 12:34 · 94 %');
+  });
+
+  group('Add to AniList', () {
+    AddButton add({
+      bool? loggedIn = true,
+      ListEntryState listEntry = const NotOnList(),
+      TraceMatch? match,
+      Media? media,
+    }) => MatchView.of(
+      match: match ?? ep7,
+      media: media ?? known,
+      blurSetting: true,
+      revealed: false,
+      loggedIn: loggedIn,
+      listEntry: listEntry,
+    ).add;
+
+    test('logged out: starts login', () {
+      expect(add(loggedIn: false), isA<AddLogsIn>());
+    });
+
+    test('login still being checked: disabled', () {
+      final button = add(loggedIn: null);
+      expect(button, isA<AddDisabled>());
+      expect(button.label, 'Add to AniList');
+    });
+
+    test('List entry unknown: disabled, the progress rule is not run', () {
+      final button = add(listEntry: const ListEntryUnknown());
+      expect(button, isA<AddDisabled>());
+      expect(button.label, "Couldn't check your list");
+    });
+
+    test('not on the list: Watching at the matched episode', () {
+      final button = add() as AddOpensSheet;
+      expect(button.label, 'Add to AniList');
+      expect(button.status, ListStatus.watching);
+      expect(button.progress, 7);
+      expect(button.maxProgress, known.episodes);
+    });
+
+    test('behind the match: update progress', () {
+      final button = add(
+        listEntry: const OnList(
+          ListEntry(status: ListStatus.planning, progress: 3),
+        ),
+      ) as AddOpensSheet;
+      expect(button.label, 'Update progress 3 → 7');
+      expect(button.status, ListStatus.watching);
+      expect(button.progress, 7);
+    });
+
+    test('completed: on your list, nothing moved', () {
+      final button = add(
+        listEntry: const OnList(
+          ListEntry(status: ListStatus.completed, progress: 12),
+        ),
+      ) as AddOpensSheet;
+      expect(button.label, 'On your list · Completed');
+      expect(button.status, ListStatus.completed);
+      expect(button.progress, 12);
+    });
+
+    test('no episode (Detail without a match): status only', () {
+      final button =
+          MatchView.of(
+                match: null,
+                media: known,
+                blurSetting: true,
+                revealed: false,
+                loggedIn: true,
+                listEntry: const OnList(
+                  ListEntry(status: ListStatus.watching, progress: 4),
+                ),
+              ).add
+              as AddOpensSheet;
+      expect(button.label, 'On your list · Watching');
+      expect(button.progress, isNull);
+    });
   });
 }
