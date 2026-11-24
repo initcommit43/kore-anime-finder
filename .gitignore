@@ -49,3 +49,7 @@ app.*.map.json
 
 # Local agent issue tracker
 /.scratch/
+
+# Claude Code agent files
+/CLAUDE.md
+/docs/agents/
