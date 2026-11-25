@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:kore/domain/add_action.dart';
+import 'package:kore/domain/list_entry.dart';
 import 'package:kore/domain/anilist_failure.dart';
 import 'package:kore/domain/episode.dart';
 import 'package:kore/domain/search_outcome.dart';

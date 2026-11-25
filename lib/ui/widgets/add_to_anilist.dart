@@ -3,9 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../data/anilist/login.dart';
 import '../../data/anilist/media_store.dart';
-import '../../domain/add_action.dart';
-import '../../domain/anilist_failure.dart';
-import '../../domain/match_view.dart';
+import '../../domain/list_entry.dart';
+import '../../data/anilist/list_entry_edit.dart';
+import '../../domain/add_button.dart';
 
 class AddToAniListButton extends ConsumerWidget {
   const AddToAniListButton({
@@ -60,32 +60,18 @@ class AddSheet extends ConsumerStatefulWidget {
 }
 
 class _AddSheetState extends ConsumerState<AddSheet> {
-  late ListStatus _status = widget.start.status;
-  late int? _progress = widget.start.progress;
-  bool _saving = false;
-  String? _error;
+  late final _edit = ListEntryEdit(widget.anilistId, widget.start);
 
   Future<void> _save() async {
-    setState(() {
-      _saving = true;
-      _error = null;
-    });
-    try {
-      await ref
-          .read(mediaStoreProvider.notifier)
-          .save(widget.anilistId, status: _status, progress: _progress);
-      if (mounted) Navigator.of(context).pop();
-    } on AniListLoggedOut {
-      // The app already says "Logged out, log in again".
-      if (mounted) Navigator.of(context).pop();
-    } on AniListFailure catch (failure) {
-      if (!mounted) return;
-      setState(() {
-        _saving = false;
-        _error = failure is AniListBusy
-            ? 'Busy, try again in a minute'
-            : "Couldn't save. Try again.";
-      });
+    final saving = _edit.save(ref.read(mediaStoreProvider.notifier));
+    setState(() {});
+    final outcome = await saving;
+    if (!mounted) return;
+    switch (outcome) {
+      case Saved() || SaveLoggedOut():
+        Navigator.of(context).pop();
+      case SaveFailed():
+        setState(() {});
     }
   }
 
@@ -93,8 +79,9 @@ class _AddSheetState extends ConsumerState<AddSheet> {
   Widget build(BuildContext context) {
     final textTheme = Theme.of(context).textTheme;
     final colors = Theme.of(context).colorScheme;
-    final progress = _progress;
-    final max = widget.start.maxProgress;
+    final edit = _edit;
+    final progress = edit.progress;
+    final max = edit.maxProgress;
     return Padding(
       padding: EdgeInsets.fromLTRB(
         24,
@@ -109,7 +96,7 @@ class _AddSheetState extends ConsumerState<AddSheet> {
           Text(widget.title, style: textTheme.titleLarge),
           const SizedBox(height: 20),
           DropdownButtonFormField<ListStatus>(
-            initialValue: _status,
+            initialValue: edit.status,
             decoration: const InputDecoration(labelText: 'Status'),
             items: [
               for (final status in ListStatus.values)
@@ -118,9 +105,9 @@ class _AddSheetState extends ConsumerState<AddSheet> {
                   child: Text(statusLabel(status)),
                 ),
             ],
-            onChanged: _saving
+            onChanged: edit.saving
                 ? null
-                : (status) => setState(() => _status = status!),
+                : (status) => setState(() => edit.status = status!),
           ),
           if (progress != null) ...[
             const SizedBox(height: 16),
@@ -131,9 +118,9 @@ class _AddSheetState extends ConsumerState<AddSheet> {
                 ),
                 IconButton(
                   tooltip: 'One less',
-                  onPressed: _saving || progress <= 0
-                      ? null
-                      : () => setState(() => _progress = progress - 1),
+                  onPressed: edit.canStepDown
+                      ? () => setState(edit.stepDown)
+                      : null,
                   icon: const Icon(Icons.remove),
                 ),
                 Text(
@@ -142,22 +129,22 @@ class _AddSheetState extends ConsumerState<AddSheet> {
                 ),
                 IconButton(
                   tooltip: 'One more',
-                  onPressed: _saving || (max != null && progress >= max)
-                      ? null
-                      : () => setState(() => _progress = progress + 1),
+                  onPressed: edit.canStepUp
+                      ? () => setState(edit.stepUp)
+                      : null,
                   icon: const Icon(Icons.add),
                 ),
               ],
             ),
           ],
-          if (_error case final error?) ...[
+          if (edit.error case final error?) ...[
             const SizedBox(height: 12),
             Text(error, style: TextStyle(color: colors.error)),
           ],
           const SizedBox(height: 20),
           FilledButton(
-            onPressed: _saving ? null : _save,
-            child: _saving
+            onPressed: edit.saving ? null : _save,
+            child: edit.saving
                 ? const SizedBox.square(
                     dimension: 20,
                     child: CircularProgressIndicator(strokeWidth: 2),

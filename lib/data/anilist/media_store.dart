@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../domain/add_action.dart';
+import '../../domain/list_entry.dart';
 import '../../domain/anilist_failure.dart';
 import '../../domain/media.dart';
 import '../providers.dart';
