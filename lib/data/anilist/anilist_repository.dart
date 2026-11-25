@@ -5,16 +5,13 @@ import '../../domain/anilist_failure.dart';
 import '../../domain/media.dart';
 import '../../domain/viewer.dart';
 import 'anilist.dart';
+import 'session.dart';
 
 /// AniList's GraphQL API. The rate limit is 30 requests a minute, so ids
 /// are batched into one request.
 class AniListRepository implements AniList {
-  AniListRepository(
-    this._dio, {
-    required String? Function() token,
-    required void Function(String token) onRejected,
-  }) : _token = token {
-    _dio.interceptors.add(_TokenInterceptor(token, onRejected));
+  AniListRepository(this._dio, this._session) {
+    _dio.interceptors.add(_RejectionInterceptor(_session));
   }
 
   static Dio createDio() => Dio(
@@ -30,7 +27,7 @@ class AniListRepository implements AniList {
   static const maxPerPage = 50;
 
   final Dio _dio;
-  final String? Function() _token;
+  final AniListSession _session;
 
   @override
   Future<LookupResult> lookup(List<int> ids) => _guard(() async {
@@ -38,10 +35,12 @@ class AniListRepository implements AniList {
     if (wanted.isEmpty) {
       return (found: const <int, Lookup>{}, withListEntries: false);
     }
-    final (:data, :sentToken) = await _post(
-      _mediaQuery(withListEntry: _token() != null),
-      {'ids': wanted, 'perPage': wanted.length},
-    );
+    // Read once, so the query and the header agree.
+    final token = _session.token;
+    final data = await _post(_mediaQuery(withListEntry: token != null), {
+      'ids': wanted,
+      'perPage': wanted.length,
+    }, token: token);
     final page = data['Page'] as Map<String, dynamic>;
     final found = [
       for (final json in page['media'] as List<dynamic>)
@@ -49,13 +48,13 @@ class AniListRepository implements AniList {
     ];
     return (
       found: {for (final f in found) f.media.id: f},
-      withListEntries: sentToken && _token() != null,
+      withListEntries: token != null,
     );
   });
 
   @override
   Future<Viewer> viewer() => _guard(() async {
-    final (:data, sentToken: _) = await _post(_viewerQuery, const {});
+    final data = await _post(_viewerQuery, const {}, token: _session.token);
     final json = data['Viewer'] as Map<String, dynamic>;
     return Viewer(
       name: json['name'] as String,
@@ -70,30 +69,31 @@ class AniListRepository implements AniList {
     required ListStatus status,
     int? progress,
   }) => _guard(() async {
-    final (:data, sentToken: _) = await _post(_saveMutation, {
+    final data = await _post(_saveMutation, {
       'mediaId': mediaId,
       'status': _aniListStatus[status],
       'progress': ?progress,
-    });
+    }, token: _session.token);
     return _listEntry(data['SaveMediaListEntry'] as Map<String, dynamic>)!;
   });
 
-  Future<({Map<String, dynamic> data, bool sentToken})> _post(
+  Future<Map<String, dynamic>> _post(
     String query,
-    Map<String, Object?> variables,
-  ) async {
+    Map<String, Object?> variables, {
+    required String? token,
+  }) async {
     final response = await _dio.post<Map<String, dynamic>>(
       _url,
       data: {'query': query, 'variables': variables},
+      options: Options(
+        headers: {if (token != null) 'Authorization': 'Bearer $token'},
+      ),
     );
     final body = response.data!;
     if (body['errors'] case final List<dynamic> errors when errors.isNotEmpty) {
       throw const AniListFailed();
     }
-    return (
-      data: body['data'] as Map<String, dynamic>,
-      sentToken: response.requestOptions.headers.containsKey('Authorization'),
-    );
+    return body['data'] as Map<String, dynamic>;
   }
 
   static Future<T> _guard<T>(Future<T> Function() call) async {
@@ -164,25 +164,16 @@ mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int) {
   };
 }
 
-class _TokenInterceptor extends Interceptor {
-  _TokenInterceptor(this._token, this._onRejected);
+class _RejectionInterceptor extends Interceptor {
+  _RejectionInterceptor(this._session);
 
-  final String? Function() _token;
-  final void Function(String token) _onRejected;
-
-  @override
-  void onRequest(RequestOptions options, RequestInterceptorHandler handler) {
-    if (_token() case final token?) {
-      options.headers['Authorization'] = 'Bearer $token';
-    }
-    handler.next(options);
-  }
+  final AniListSession _session;
 
   @override
   void onError(DioException err, ErrorInterceptorHandler handler) {
     final sent = err.requestOptions.headers['Authorization'];
     if (sent is String && _isRejection(err.response)) {
-      _onRejected(sent.substring('Bearer '.length));
+      _session.reject(sent.substring('Bearer '.length));
       handler.next(err.copyWith(error: const AniListLoggedOut()));
       return;
     }

@@ -27,7 +27,7 @@ class MatchViews {
       _blurSetting = ref.watch(blurAdultProvider),
       _revealed = ref.watch(revealedProvider),
       _loggedIn = switch (ref.watch(loginProvider)) {
-        LoginLoading() => null,
+        LoginLoading() || LoggedOut(loggingIn: true) => null,
         LoggedOut() => false,
         LoggedIn() => true,
       };
