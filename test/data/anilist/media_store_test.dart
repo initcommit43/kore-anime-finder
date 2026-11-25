@@ -69,12 +69,45 @@ void main() {
       aniList.failing = true;
       await store().lookup([21]);
       expect(state().media(21), isNull);
+      expect(state().status(21), MediaStatus.failed);
 
       aniList.failing = false;
       await store().lookup([21]);
 
       expect(aniList.lookedUp, hasLength(2));
       expect(state().media(21)!.title, 'Show 21');
+      expect(state().status(21), MediaStatus.found);
+    });
+
+    test('loading while asked; unknown when AniList has no such id', () async {
+      final lookup = store().lookup([21, 424242]);
+      await Future<void>.microtask(() {});
+      expect(state().status(21), MediaStatus.loading);
+
+      await lookup;
+
+      expect(state().status(21), MediaStatus.found);
+      expect(state().status(424242), MediaStatus.unknown);
+    });
+
+    test('lookups asked for together go out as one request', () async {
+      await Future.wait([
+        store().lookup([21]),
+        store().lookup([30]),
+      ]);
+
+      expect(aniList.lookedUp.single.ids, unorderedEquals([21, 30]));
+    });
+
+    test('an id already on its way is not asked for twice', () async {
+      final first = store().lookup([21]);
+      await Future<void>.microtask(() {});
+
+      await store().lookup([21]);
+      await first;
+
+      expect(aniList.lookedUp, hasLength(1));
+      expect(state().media(21), isNotNull);
     });
 
     test('no ids sends no request', () async {
