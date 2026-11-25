@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -11,13 +13,27 @@ import '../widgets/add_to_anilist.dart';
 import '../widgets/revealable_image.dart';
 
 /// One AniList media, from the Media store.
-class DetailScreen extends ConsumerWidget {
+class DetailScreen extends ConsumerStatefulWidget {
   const DetailScreen({super.key, required this.anilistId});
 
   final int anilistId;
 
+  @override
+  ConsumerState<DetailScreen> createState() => _DetailScreenState();
+}
+
+class _DetailScreenState extends ConsumerState<DetailScreen> {
+  int get anilistId => widget.anilistId;
+
+  @override
+  void initState() {
+    super.initState();
+    // Asks again if the search's lookup failed; free when it's known.
+    unawaited(ref.read(mediaStoreProvider.notifier).lookup([anilistId]));
+  }
+
   /// The trace.moe match for this id in the current result, if any.
-  TraceMatch? _match(WidgetRef ref) {
+  TraceMatch? _match() {
     final search = ref.watch(searchFlowProvider);
     if (search is! SearchDone) return null;
     final outcome = search.result.outcome;
@@ -29,9 +45,10 @@ class DetailScreen extends ConsumerWidget {
   }
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final media = ref.watch(mediaStoreProvider).media(anilistId);
-    final match = _match(ref);
+  Widget build(BuildContext context) {
+    final store = ref.watch(mediaStoreProvider);
+    final media = store.media(anilistId);
+    final match = _match();
     final view = MatchViews.watch(ref).forId(anilistId, match);
     return Scaffold(
       appBar: AppBar(title: const Text('Details')),
@@ -72,7 +89,11 @@ class DetailScreen extends ConsumerWidget {
           ),
           const SizedBox(height: 24),
           if (media == null)
-            const _Unavailable()
+            _Unavailable(
+              status: store.status(anilistId),
+              onRetry: () =>
+                  ref.read(mediaStoreProvider.notifier).lookup([anilistId]),
+            )
           else if (media.description case final description?)
             Text(
               plainDescription(description),
@@ -127,22 +148,39 @@ class _Header extends StatelessWidget {
   }
 }
 
+/// Instead of the synopsis while there is no Media.
 class _Unavailable extends StatelessWidget {
-  const _Unavailable();
+  const _Unavailable({required this.status, required this.onRetry});
+
+  final MediaStatus status;
+  final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
+    final style = TextStyle(color: colors.onSurfaceVariant);
+    if (status == MediaStatus.loading) {
+      return const Center(child: CircularProgressIndicator());
+    }
+    final failed = status == MediaStatus.failed;
     return Row(
       children: [
-        Icon(Icons.cloud_off, size: 18, color: colors.onSurfaceVariant),
+        Icon(
+          failed ? Icons.cloud_off : Icons.help_outline,
+          size: 18,
+          color: colors.onSurfaceVariant,
+        ),
         const SizedBox(width: 8),
         Expanded(
           child: Text(
-            "Details unavailable: AniList couldn't be reached.",
-            style: TextStyle(color: colors.onSurfaceVariant),
+            failed
+                ? "Details unavailable: AniList couldn't be reached."
+                : 'AniList has no details for this anime.',
+            style: style,
           ),
         ),
+        if (failed)
+          TextButton(onPressed: onRetry, child: const Text('Try again')),
       ],
     );
   }
