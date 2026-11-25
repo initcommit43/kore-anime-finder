@@ -6,7 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:kore/data/anilist/anilist_repository.dart';
 import 'package:kore/data/anilist/session.dart';
-import 'package:kore/domain/add_action.dart';
+import 'package:kore/domain/list_entry.dart';
 import 'package:kore/domain/anilist_failure.dart';
 
 Object? fixture(String name) =>

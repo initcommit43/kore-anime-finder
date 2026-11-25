@@ -1,4 +1,5 @@
-import 'add_action.dart';
+import 'add_button.dart';
+import 'list_entry.dart';
 import 'media.dart';
 import 'media_labels.dart';
 import 'search_outcome.dart';
@@ -49,7 +50,7 @@ class MatchView {
       blurSetting: blurSetting,
       revealed: revealed,
     ),
-    add: _addButton(
+    add: addButton(
       loggedIn: loggedIn,
       listEntry: listEntry,
       episode: match?.episode.number,
@@ -102,39 +103,6 @@ class MatchView {
       position == null ? null : '$position · $similarity';
 }
 
-/// The "Add to AniList" button: its label and what a tap does.
-sealed class AddButton {
-  const AddButton(this.label);
-
-  final String label;
-}
-
-/// Logged out: a tap starts login.
-class AddLogsIn extends AddButton {
-  const AddLogsIn() : super('Add to AniList');
-}
-
-class AddDisabled extends AddButton {
-  const AddDisabled(super.label);
-}
-
-/// A tap opens the edit sheet with [status] and [progress] filled in. Without
-/// an episode to go by, [progress] is null and the sheet only sets the status.
-class AddOpensSheet extends AddButton {
-  const AddOpensSheet(
-    super.label, {
-    required this.status,
-    required this.progress,
-    required this.maxProgress,
-  });
-
-  final ListStatus status;
-  final int? progress;
-
-  /// The show's episode count, when AniList knows it.
-  final int? maxProgress;
-}
-
 String _position(TraceMatch match) =>
     [?match.episode.label, formatTimestamp(match.from)].join(' · ');
 
@@ -150,49 +118,3 @@ bool _blurred({
   required bool blurSetting,
   required bool revealed,
 }) => isAdult != false && blurSetting && !revealed;
-
-/// An unknown List entry never goes through the progress rule: guessing
-/// "not on the list" could offer to add a show that is already there.
-AddButton _addButton({
-  required bool? loggedIn,
-  required ListEntryState listEntry,
-  required int? episode,
-  required int? totalEpisodes,
-}) {
-  if (loggedIn == null) return const AddDisabled('Add to AniList');
-  if (!loggedIn) return const AddLogsIn();
-  final ListEntry? entry;
-  switch (listEntry) {
-    case ListEntryUnknown():
-      return const AddDisabled("Couldn't check your list");
-    case NotOnList():
-      entry = null;
-    case OnList(entry: final onList):
-      entry = onList;
-  }
-  final action = decideAddAction(
-    entry: entry,
-    episode: episode,
-    totalEpisodes: totalEpisodes,
-  );
-  return switch (action) {
-    AddNew(:final status, :final progress) => AddOpensSheet(
-      'Add to AniList',
-      status: status,
-      progress: progress,
-      maxProgress: totalEpisodes,
-    ),
-    UpdateProgress(:final from, :final to, :final status) => AddOpensSheet(
-      'Update progress $from → $to',
-      status: status,
-      progress: to,
-      maxProgress: totalEpisodes,
-    ),
-    AlreadyOnList(:final status) => AddOpensSheet(
-      'On your list · ${statusLabel(status)}',
-      status: status,
-      progress: episode == null ? null : entry!.progress,
-      maxProgress: totalEpisodes,
-    ),
-  };
-}
