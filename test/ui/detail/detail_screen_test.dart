@@ -22,11 +22,18 @@ Media onePiece({bool isAdult = false}) => Media(
 void main() {
   late FakeAniList aniList;
 
-  Future<void> pumpDetail(WidgetTester tester, {Media? known}) async {
+  /// [failing]: AniList is unreachable during the search; with [recovers] it
+  /// is back by the time Details opens.
+  Future<void> pumpDetail(
+    WidgetTester tester, {
+    Media? known,
+    bool failing = false,
+    bool recovers = true,
+  }) async {
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
-    aniList = FakeAniList();
+    aniList = FakeAniList()..failing = failing;
     if (known != null) aniList.known[known.id] = known;
     final traceMoe = FakeTraceMoe();
     final container = ProviderContainer(
@@ -38,6 +45,7 @@ void main() {
     );
     await search(container, traceMoe, response([match(21, 0.95)]));
     await tester.pumpAndSettle();
+    if (recovers) aniList.failing = false;
     container.read(routerProvider).go(Routes.detail(21));
     await tester.pumpAndSettle();
   }
@@ -70,16 +78,38 @@ void main() {
     expect(find.text('Tap to show'), findsNothing);
   });
 
-  testWidgets('AniList unknown: a note instead of the synopsis', (
+  testWidgets('AniList doesn\'t know it: a note instead of the synopsis', (
     tester,
   ) async {
     await pumpDetail(tester);
 
     expect(find.text('show-21.mkv'), findsOneWidget);
+    expect(find.text('AniList has no details for this anime.'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
+  });
+
+  testWidgets('AniList unreachable during the search: Details asks again', (
+    tester,
+  ) async {
+    await pumpDetail(tester, known: onePiece(), failing: true);
+
+    expect(aniList.lookedUp, hasLength(2));
+    expect(find.text('ONE PIECE'), findsOneWidget);
+  });
+
+  testWidgets('still unreachable: Try again asks once more', (tester) async {
+    await pumpDetail(tester, known: onePiece(), failing: true, recovers: false);
+
     expect(
       find.text("Details unavailable: AniList couldn't be reached."),
       findsOneWidget,
     );
-    expect(aniList.lookedUp, hasLength(1));
+
+    aniList.failing = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pumpAndSettle();
+
+    expect(find.text('ONE PIECE'), findsOneWidget);
+    expect(find.text('Try again'), findsNothing);
   });
 }
