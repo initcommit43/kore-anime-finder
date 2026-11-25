@@ -9,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:kore/data/anilist/anilist.dart';
 import 'package:kore/data/anilist/login.dart';
+import 'package:kore/data/anilist/session.dart';
 
 import 'package:kore/data/providers.dart';
 import 'package:kore/data/share_receiver.dart';
@@ -108,12 +109,11 @@ class FakeAniList implements AniList {
   final lookedUp = <({List<int> ids, bool withListEntries})>[];
   int viewerCalls = 0;
 
-  late String? Function() _token;
-  late void Function(String token) _onRejected;
+  late AniListSession _session;
 
   void _check(bool failing) {
-    if (_token() case final token? when revoked.contains(token)) {
-      _onRejected(token);
+    if (_session.token case final token? when revoked.contains(token)) {
+      _session.reject(token);
       throw const AniListLoggedOut();
     }
     if (failing) throw const AniListFailed();
@@ -121,7 +121,7 @@ class FakeAniList implements AniList {
 
   @override
   Future<LookupResult> lookup(List<int> ids) async {
-    final withListEntries = _token() != null;
+    final withListEntries = _session.token != null;
     lookedUp.add((ids: ids, withListEntries: withListEntries));
     _check(failing);
     return (
@@ -183,8 +183,12 @@ class FakeBrowser {
   String? token = 'new-token';
   final opened = <Uri>[];
 
+  /// When set, the page stays open until it completes.
+  Completer<void>? gate;
+
   Future<String?> call(Uri url) async {
     opened.add(url);
+    await gate?.future;
     final token = this.token;
     return token == null
         ? null
@@ -203,10 +207,7 @@ List<Override> fakeRepositories(
 }) => [
   traceMoeRepositoryProvider.overrideWithValue(traceMoe),
   aniListProvider.overrideWith(
-    (ref) => aniList
-      .._token = (() => ref.read(loginProvider.notifier).token)
-      .._onRejected = ((token) =>
-          ref.read(loginProvider.notifier).rejected(token)),
+    (ref) => aniList.._session = ref.watch(aniListSessionProvider),
   ),
   tokenStoreProvider.overrideWithValue(tokens ?? MemoryTokenStore()),
   browserLoginProvider.overrideWithValue((browser ?? FakeBrowser()).call),

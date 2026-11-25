@@ -30,14 +30,12 @@ class _KoreAppState extends ConsumerState<KoreApp> {
     final start = await ref
         .read(searchFlowProvider.notifier)
         .startSearch(image);
-    if (start == SearchStart.busy) {
-      _messenger.currentState
-        ?..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text('A search is already running')),
-        );
-    }
+    if (start == SearchStart.busy) _showMessage('A search is already running');
   }
+
+  void _showMessage(String text) => _messenger.currentState
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(text)));
 
   @override
   Widget build(BuildContext context) {
@@ -47,12 +45,12 @@ class _KoreAppState extends ConsumerState<KoreApp> {
       if (next is SearchDone) router.go(Routes.results);
     });
     ref.listen(loginProvider, (previous, next) {
-      if (next is LoggedOut && next.rejected && previous is! LoggedOut) {
-        _messenger.currentState
-          ?..hideCurrentSnackBar()
-          ..showSnackBar(
-            const SnackBar(content: Text('Logged out, log in again')),
-          );
+      if (next is! LoggedOut) return;
+      if (next.rejected && previous is! LoggedOut) {
+        _showMessage('Logged out, log in again');
+      } else if (next.loginFailed &&
+          !(previous is LoggedOut && previous.loginFailed)) {
+        _showMessage("Couldn't log in to AniList");
       }
     });
     return MaterialApp.router(

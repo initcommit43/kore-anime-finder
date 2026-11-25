@@ -9,6 +9,7 @@ import '../../domain/media.dart';
 import '../providers.dart';
 import 'anilist.dart';
 import 'login.dart';
+import 'session.dart';
 
 /// Everything known this session, by AniList id.
 @immutable
@@ -41,14 +42,9 @@ final mediaStoreProvider = NotifierProvider<MediaStore, MediaStoreState>(
 );
 
 class MediaStore extends Notifier<MediaStoreState> {
-  /// Bumped on every login or logout, so a response that arrives after one
-  /// can't store List entries that belong to someone else.
-  int _loginChanges = 0;
-
   @override
   MediaStoreState build() {
     ref.listen(loginProvider.select((s) => s is LoggedIn), (_, loggedIn) {
-      _loginChanges++;
       // The entries belonged to whoever was logged in before.
       state = MediaStoreState._(media: state._media);
       if (loggedIn) unawaited(lookup(state._media.keys.toList()));
@@ -68,7 +64,7 @@ class MediaStore extends Notifier<MediaStoreState> {
           id,
     }.toList();
     if (missing.isEmpty) return;
-    final loginChanges = _loginChanges;
+    final mark = ref.read(aniListSessionProvider).mark;
     final LookupResult result;
     try {
       result = await ref.read(aniListProvider).lookup(missing);
@@ -77,7 +73,8 @@ class MediaStore extends Notifier<MediaStoreState> {
     }
     // Logged out (or in) while asking: these entries aren't the viewer's.
     final entriesValid =
-        result.withListEntries && loginChanges == _loginChanges;
+        result.withListEntries &&
+        ref.read(aniListSessionProvider).isCurrent(mark);
     state = MediaStoreState._(
       media: {
         ...state._media,
@@ -98,11 +95,13 @@ class MediaStore extends Notifier<MediaStoreState> {
     required ListStatus status,
     int? progress,
   }) async {
-    final loginChanges = _loginChanges;
+    final session = ref.read(aniListSessionProvider);
+    final mark = session.mark;
     final entry = await ref
         .read(aniListProvider)
         .save(mediaId, status: status, progress: progress);
-    if (loginChanges != _loginChanges) return;
+    // Logged out (or in as someone else) while saving.
+    if (!session.isCurrent(mark)) return;
     state = MediaStoreState._(
       media: state._media,
       listEntries: {...state._listEntries, mediaId: entry},
