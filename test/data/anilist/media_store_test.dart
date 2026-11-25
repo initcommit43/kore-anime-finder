@@ -3,7 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:kore/data/anilist/login.dart';
 import 'package:kore/data/anilist/media_store.dart';
 import 'package:kore/domain/media.dart';
-import 'package:kore/domain/add_action.dart';
+import 'package:kore/domain/list_entry.dart';
 import 'package:kore/domain/anilist_failure.dart';
 
 import '../../fakes.dart';
