@@ -3,7 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:kore/data/anilist/login.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:kore/domain/add_button.dart';
 import 'package:kore/domain/match_view.dart';
+
 import 'package:kore/domain/media.dart';
 import 'package:kore/domain/search_outcome.dart';
 import 'package:kore/search/search_flow.dart';

@@ -1,4 +1,4 @@
-import '../../domain/add_action.dart';
+import '../../domain/list_entry.dart';
 import '../../domain/media.dart';
 import '../../domain/viewer.dart';
 

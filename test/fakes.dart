@@ -14,7 +14,7 @@ import 'package:kore/data/anilist/session.dart';
 import 'package:kore/data/providers.dart';
 import 'package:kore/data/share_receiver.dart';
 import 'package:kore/data/tracemoe/tracemoe_repository.dart';
-import 'package:kore/domain/add_action.dart';
+import 'package:kore/domain/list_entry.dart';
 import 'package:kore/domain/anilist_failure.dart';
 import 'package:kore/domain/episode.dart';
 import 'package:kore/domain/media.dart';
