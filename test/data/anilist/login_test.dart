@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -6,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:kore/data/anilist/login.dart';
+import 'package:kore/data/anilist/session.dart';
 import 'package:kore/data/providers.dart';
 
 import '../../fakes.dart';
@@ -52,6 +54,7 @@ void main() {
 
   LoginState state() => container.read(loginProvider);
   Login login() => container.read(loginProvider.notifier);
+  AniListSession session() => container.read(aniListSessionProvider);
 
   setUp(() {
     aniList = FakeAniList();
@@ -78,7 +81,7 @@ void main() {
       await start(saved: 'saved-token');
 
       expect((state() as LoggedIn).viewer!.name, 'Kana');
-      expect(login().token, 'saved-token');
+      expect(session().token, 'saved-token');
     });
 
     test('a revoked token: logged out and the token is forgotten', () async {
@@ -89,7 +92,7 @@ void main() {
       expect(state(), isA<LoggedOut>());
       expect((state() as LoggedOut).rejected, isTrue);
       expect(tokens.token, isNull);
-      expect(login().token, isNull);
+      expect(session().token, isNull);
     });
 
     test('offline: still logged in, without a profile', () async {
@@ -123,7 +126,7 @@ void main() {
       expect(result, LoginResult.loggedIn);
       expect((state() as LoggedIn).viewer!.name, 'Kana');
       expect(tokens.token, 'new-token');
-      expect(login().token, 'new-token');
+      expect(session().token, 'new-token');
     });
 
     test('closing the page: cancelled, still logged out', () async {
@@ -146,7 +149,7 @@ void main() {
         expect(result, LoginResult.failed);
         expect(state(), isA<LoggedOut>());
         expect(tokens.token, isNull);
-        expect(login().token, isNull);
+        expect(session().token, isNull);
       },
     );
 
@@ -157,6 +160,36 @@ void main() {
 
       expect(result, LoginResult.failed);
       expect((state() as LoggedOut).rejected, isFalse);
+    });
+
+    test('logging in while the page is open', () async {
+      browser.gate = Completer();
+
+      final result = login().login();
+
+      expect((state() as LoggedOut).loggingIn, isTrue);
+      browser.gate!.complete();
+      await result;
+      expect(state(), isA<LoggedIn>());
+    });
+
+    test('a second login joins the first instead of opening a page', () async {
+      final first = login().login();
+      final second = login().login();
+
+      expect(await second, LoginResult.loggedIn);
+      expect(await first, LoginResult.loggedIn);
+      expect(browser.opened, hasLength(1));
+    });
+
+    test('a failed login is marked, a cancelled one is not', () async {
+      aniList.viewerFailing = true;
+      await login().login();
+      expect((state() as LoggedOut).loginFailed, isTrue);
+
+      browser.token = null;
+      await login().login();
+      expect((state() as LoggedOut).loginFailed, isFalse);
     });
   });
 
@@ -169,14 +202,14 @@ void main() {
       expect(state(), isA<LoggedOut>());
       expect((state() as LoggedOut).rejected, isFalse);
       expect(tokens.token, isNull);
-      expect(login().token, isNull);
+      expect(session().token, isNull);
     });
 
     test('a rejection of an earlier token is ignored', () async {
       await login().logout();
       await login().login();
 
-      login().rejected('saved-token');
+      session().reject('saved-token');
       await pumpEventQueue();
 
       expect(state(), isA<LoggedIn>());
