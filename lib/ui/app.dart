@@ -41,8 +41,11 @@ class _KoreAppState extends ConsumerState<KoreApp> {
   Widget build(BuildContext context) {
     final router = ref.watch(routerProvider);
     // Here rather than on Home: searches also start from share and crop retry.
-    ref.listen(searchFlowProvider, (_, next) {
-      if (next is SearchDone) router.go(Routes.results);
+    ref.listen(searchFlowProvider, (previous, next) {
+      // A swap on Results is SearchDone again; only a new result navigates.
+      if (next is SearchDone && previous is! SearchDone) {
+        router.go(Routes.results);
+      }
     });
     ref.listen(loginProvider, (previous, next) {
       if (next is! LoggedOut) return;

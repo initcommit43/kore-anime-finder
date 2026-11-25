@@ -10,20 +10,6 @@ import '../providers.dart';
 import 'login.dart';
 import 'session.dart';
 
-/// Where the Media for one id stands.
-enum MediaStatus {
-  found,
-
-  /// Being asked for right now.
-  loading,
-
-  /// The last request failed: offline, busy or an error.
-  failed,
-
-  /// Not asked yet, or AniList doesn't know the id.
-  unknown,
-}
-
 /// Everything known this session, by AniList id.
 @immutable
 class MediaStoreState {
@@ -45,13 +31,13 @@ class MediaStoreState {
   /// Null while unknown: the match shows its filename, images stay blurred.
   Media? media(int id) => _media[id];
 
-  MediaStatus status(int id) => _media.containsKey(id)
-      ? MediaStatus.found
+  MediaLookup status(int id) => _media.containsKey(id)
+      ? MediaLookup.found
       : _loading.contains(id)
-      ? MediaStatus.loading
+      ? MediaLookup.loading
       : _failed.contains(id)
-      ? MediaStatus.failed
-      : MediaStatus.unknown;
+      ? MediaLookup.failed
+      : MediaLookup.unknown;
 
   ListEntryState listEntry(int id) => !_listEntries.containsKey(id)
       ? const ListEntryUnknown()
