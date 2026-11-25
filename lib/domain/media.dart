@@ -31,3 +31,17 @@ class Media {
   /// AniList's `MediaFormat`, e.g. `TV`, `MOVIE`.
   final String? format;
 }
+
+/// How far Kore got asking AniList for the Media of one id.
+enum MediaLookup {
+  found,
+
+  /// Being asked for right now.
+  loading,
+
+  /// The last request failed: offline, busy or an error.
+  failed,
+
+  /// Not asked yet, or AniList doesn't know the id.
+  unknown,
+}

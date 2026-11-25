@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kore/data/anilist/login.dart';
 import 'package:kore/data/anilist/media_store.dart';
+import 'package:kore/domain/media.dart';
 import 'package:kore/domain/add_action.dart';
 import 'package:kore/domain/anilist_failure.dart';
 
@@ -69,25 +70,25 @@ void main() {
       aniList.failing = true;
       await store().lookup([21]);
       expect(state().media(21), isNull);
-      expect(state().status(21), MediaStatus.failed);
+      expect(state().status(21), MediaLookup.failed);
 
       aniList.failing = false;
       await store().lookup([21]);
 
       expect(aniList.lookedUp, hasLength(2));
       expect(state().media(21)!.title, 'Show 21');
-      expect(state().status(21), MediaStatus.found);
+      expect(state().status(21), MediaLookup.found);
     });
 
     test('loading while asked; unknown when AniList has no such id', () async {
       final lookup = store().lookup([21, 424242]);
       await Future<void>.microtask(() {});
-      expect(state().status(21), MediaStatus.loading);
+      expect(state().status(21), MediaLookup.loading);
 
       await lookup;
 
-      expect(state().status(21), MediaStatus.found);
-      expect(state().status(424242), MediaStatus.unknown);
+      expect(state().status(21), MediaLookup.found);
+      expect(state().status(424242), MediaLookup.unknown);
     });
 
     test('lookups asked for together go out as one request', () async {

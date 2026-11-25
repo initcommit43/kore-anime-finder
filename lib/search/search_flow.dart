@@ -24,6 +24,9 @@ class SearchResult {
   final Uint8List uploaded;
 
   final SearchOutcome outcome;
+
+  SearchResult withOutcome(SearchOutcome outcome) =>
+      SearchResult(image: image, uploaded: uploaded, outcome: outcome);
 }
 
 sealed class SearchState {
@@ -89,6 +92,16 @@ class SearchFlow extends Notifier<SearchState> {
     _prepared = null;
     await _run();
     return SearchStart.started;
+  }
+
+  /// Shows [alternative] in the main slot of the current result; the main
+  /// Match takes its place among the alternatives.
+  void swap(TraceMatch alternative) {
+    if (state case SearchDone(:final result)) {
+      if (result.outcome case final Matched matched) {
+        state = SearchDone(result.withOutcome(matched.swap(alternative)));
+      }
+    }
   }
 
   /// Searches again after a failure, re-sending the same compressed bytes.
