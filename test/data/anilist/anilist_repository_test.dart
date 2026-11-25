@@ -5,6 +5,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:http_mock_adapter/http_mock_adapter.dart';
 import 'package:kore/data/anilist/anilist_repository.dart';
+import 'package:kore/data/anilist/session.dart';
 import 'package:kore/domain/add_action.dart';
 import 'package:kore/domain/anilist_failure.dart';
 
@@ -17,17 +18,17 @@ void main() {
   late DioAdapter server;
   late AniListRepository repo;
   late List<RequestOptions> sent;
-  late List<String> rejected;
-  String? token;
+  late AniListSession session;
+  late int rejections;
 
   setUp(() {
     final dio = Dio();
     server = DioAdapter(dio: dio);
     sent = [];
-    rejected = [];
-    token = null;
-    repo = AniListRepository(dio, token: () => token, onRejected: rejected.add);
-    // After the token interceptor, so it sees the headers as sent.
+    session = AniListSession();
+    rejections = 0;
+    session.rejections.listen((_) => rejections++);
+    repo = AniListRepository(dio, session);
     dio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (options, handler) {
@@ -123,12 +124,12 @@ void main() {
       reply(401, 'error_unauthorized');
 
       await expectLater(repo.viewer(), throwsA(isA<AniListFailed>()));
-      expect(rejected, isEmpty);
+      expect(rejections, 0);
     });
   });
 
   group('logged in', () {
-    setUp(() => token = 'abc');
+    setUp(() => session.open('abc'));
 
     test('sends the token and asks for List entries', () async {
       reply(200, 'media_batch_with_list_entry');
@@ -151,7 +152,7 @@ void main() {
       reply(200, 'media_batch');
       await repo.lookup([21]);
 
-      token = null;
+      session.close();
       await repo.lookup([21]);
 
       expect(sent[0].headers['Authorization'], 'Bearer abc');
@@ -173,7 +174,8 @@ void main() {
         reply(400, 'error_invalid_token');
 
         await expectLater(repo.lookup([21]), throwsA(isA<AniListLoggedOut>()));
-        expect(rejected, ['abc']);
+        expect(rejections, 1);
+        expect(session.token, isNull);
       },
     );
 
@@ -181,7 +183,8 @@ void main() {
       reply(401, 'error_unauthorized');
 
       await expectLater(repo.viewer(), throwsA(isA<AniListLoggedOut>()));
-      expect(rejected, ['abc']);
+      expect(rejections, 1);
+      expect(session.token, isNull);
     });
 
     test('saves an entry and returns it as AniList saved it', () async {

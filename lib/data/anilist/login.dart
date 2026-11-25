@@ -8,6 +8,7 @@ import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import '../../domain/anilist_failure.dart';
 import '../../domain/viewer.dart';
 import '../providers.dart';
+import 'session.dart';
 
 /// Whether someone is logged in to AniList, and who.
 sealed class LoginState {
@@ -20,10 +21,21 @@ class LoginLoading extends LoginState {
 }
 
 class LoggedOut extends LoginState {
-  const LoggedOut({this.rejected = false});
+  const LoggedOut({
+    this.rejected = false,
+    this.loggingIn = false,
+    this.loginFailed = false,
+  });
 
   /// AniList rejected the token (expired or revoked), so Kore logged out.
   final bool rejected;
+
+  /// AniList's login page is open, or the new token is being checked.
+  final bool loggingIn;
+
+  /// The last login didn't work: the page failed, or AniList couldn't be
+  /// reached once the viewer approved. Not set when they closed the page.
+  final bool loginFailed;
 }
 
 class LoggedIn extends LoginState {
@@ -94,13 +106,19 @@ String? tokenFromCallback(String callbackUrl) {
 final loginProvider = NotifierProvider<Login, LoginState>(Login.new);
 
 class Login extends Notifier<LoginState> {
-  /// Sent with every AniList request while set. Tokens last a year and can't
-  /// be refreshed.
-  String? _token;
-  String? get token => _token;
+  Future<LoginResult>? _loggingIn;
+
+  AniListSession get _session => ref.read(aniListSessionProvider);
 
   @override
   LoginState build() {
+    final rejections = _session.rejections.listen((_) {
+      // A login in progress reports its own failure.
+      if (_loggingIn == null) {
+        unawaited(_logout(rejected: state is! LoggedOut));
+      }
+    });
+    ref.onDispose(rejections.cancel);
     unawaited(_restore());
     return const LoginLoading();
   }
@@ -117,13 +135,13 @@ class Login extends Notifier<LoginState> {
       state = const LoggedOut();
       return;
     }
-    _token = saved;
+    final mark = _session.open(saved);
     try {
       final viewer = await ref.read(aniListProvider).viewer();
-      if (_token == saved) state = LoggedIn(viewer);
+      if (_session.isCurrent(mark)) state = LoggedIn(viewer);
     } on AniListFailure catch (failure) {
       // Offline at launch isn't a logout; a rejected token already logged out.
-      if (failure is! AniListLoggedOut && _token == saved) {
+      if (failure is! AniListLoggedOut && _session.isCurrent(mark)) {
         state = const LoggedIn(null);
       }
     }
@@ -135,8 +153,28 @@ class Login extends Notifier<LoginState> {
   });
 
   /// Opens AniList's login page and, once the viewer approves, fetches their
-  /// profile and saves the token.
-  Future<LoginResult> login() async {
+  /// profile and saves the token. While one login is open, another call joins
+  /// it instead of opening a second page.
+  Future<LoginResult> login() =>
+      _loggingIn ??= _login().whenComplete(() => _loggingIn = null);
+
+  Future<LoginResult> _login() async {
+    final rejected = switch (state) {
+      LoggedOut(:final rejected) => rejected,
+      _ => false,
+    };
+    state = LoggedOut(rejected: rejected, loggingIn: true);
+    final result = await _approveAndSave();
+    if (result != LoginResult.loggedIn) {
+      state = LoggedOut(
+        rejected: rejected,
+        loginFailed: result == LoginResult.failed,
+      );
+    }
+    return result;
+  }
+
+  Future<LoginResult> _approveAndSave() async {
     final String? callback;
     try {
       callback = await ref.read(browserLoginProvider)(_authorizeUrl);
@@ -146,30 +184,23 @@ class Login extends Notifier<LoginState> {
     if (callback == null) return LoginResult.cancelled;
     final token = tokenFromCallback(callback);
     if (token == null) return LoginResult.failed;
-    _token = token;
+    final mark = _session.open(token);
     try {
       final viewer = await ref.read(aniListProvider).viewer();
-      if (_token != token) return LoginResult.failed;
+      if (!_session.isCurrent(mark)) return LoginResult.failed;
       await ref.read(tokenStoreProvider).write(token);
       state = LoggedIn(viewer);
       return LoginResult.loggedIn;
     } catch (_) {
-      if (_token == token) _token = null;
+      if (_session.isCurrent(mark)) _session.close();
       return LoginResult.failed;
     }
   }
 
   Future<void> logout() => _logout(rejected: false);
 
-  /// AniList rejected [token]. Ignored when it isn't the current one any more
-  /// (a request from before a logout or a new login).
-  void rejected(String token) {
-    if (token != _token) return;
-    unawaited(_logout(rejected: state is! LoggedOut));
-  }
-
   Future<void> _logout({required bool rejected}) async {
-    _token = null;
+    _session.close();
     state = LoggedOut(rejected: rejected);
     try {
       await ref.read(tokenStoreProvider).clear();

@@ -7,7 +7,7 @@ import '../../domain/add_action.dart';
 import '../../domain/anilist_failure.dart';
 import '../../domain/match_view.dart';
 
-class AddToAniListButton extends ConsumerStatefulWidget {
+class AddToAniListButton extends ConsumerWidget {
   const AddToAniListButton({
     super.key,
     required this.anilistId,
@@ -19,46 +19,23 @@ class AddToAniListButton extends ConsumerStatefulWidget {
   final String title;
   final AddButton add;
 
-  @override
-  ConsumerState<AddToAniListButton> createState() => _AddToAniListButtonState();
-}
-
-class _AddToAniListButtonState extends ConsumerState<AddToAniListButton> {
-  bool _loggingIn = false;
-
-  Future<void> _login() async {
-    setState(() => _loggingIn = true);
-    final result = await ref.read(loginProvider.notifier).login();
-    if (!mounted) return;
-    setState(() => _loggingIn = false);
-    if (result == LoginResult.failed) {
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(content: Text("Couldn't log in to AniList")),
-        );
-    }
-  }
-
-  void _openSheet(AddOpensSheet start) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => AddSheet(
-      anilistId: widget.anilistId,
-      title: widget.title,
-      start: start,
-    ),
-  );
+  void _openSheet(BuildContext context, AddOpensSheet start) =>
+      showModalBottomSheet<void>(
+        context: context,
+        isScrollControlled: true,
+        showDragHandle: true,
+        builder: (_) =>
+            AddSheet(anilistId: anilistId, title: title, start: start),
+      );
 
   @override
-  Widget build(BuildContext context) {
-    final add = widget.add;
+  Widget build(BuildContext context, WidgetRef ref) {
+    final add = this.add;
     return FilledButton(
       onPressed: switch (add) {
         AddDisabled() => null,
-        AddLogsIn() => _loggingIn ? null : _login,
-        AddOpensSheet() => () => _openSheet(add),
+        AddLogsIn() => () => ref.read(loginProvider.notifier).login(),
+        AddOpensSheet() => () => _openSheet(context, add),
       },
       child: Text(add.label, textAlign: TextAlign.center),
     );
