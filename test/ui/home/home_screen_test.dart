@@ -50,7 +50,7 @@ void main() {
     await pumpHome(tester);
 
     expect(find.text('Kore'), findsOneWidget);
-    expect(find.text('これ: what anime is this?'), findsOneWidget);
+    expect(find.text('What anime is this?'), findsOneWidget);
     expect(find.text('96 of 100 searches left today'), findsOneWidget);
   });
 

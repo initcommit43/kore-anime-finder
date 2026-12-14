@@ -1,16 +1,23 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../data/anilist/details.dart';
 import '../../data/anilist/media_store.dart';
-import '../../domain/match_view.dart';
+import '../../domain/detail_labels.dart';
 import '../../domain/media.dart';
+import '../../domain/media_details.dart';
+import '../../search/search_flow.dart';
 import '../match_views.dart';
 import '../widgets/add_to_anilist.dart';
-import '../widgets/revealable_image.dart';
+import 'detail_header.dart';
+import 'detail_tabs.dart';
+import 'screenshot_box.dart';
 
-/// One AniList media, from the Media store.
+/// One anime: its Media from the Media store, the extras from AniList, and
+/// the viewer's screenshot when the anime is in the current result.
 class DetailScreen extends ConsumerStatefulWidget {
   const DetailScreen({super.key, required this.anilistId});
 
@@ -22,6 +29,8 @@ class DetailScreen extends ConsumerStatefulWidget {
 
 class _DetailScreenState extends ConsumerState<DetailScreen> {
   int get anilistId => widget.anilistId;
+
+  DetailTab _tab = DetailTab.info;
 
   void _lookup() =>
       unawaited(ref.read(mediaStoreProvider.notifier).lookup([anilistId]));
@@ -36,86 +45,167 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
   @override
   Widget build(BuildContext context) {
     final view = ref.watch(matchViewProvider(anilistId));
-    return Scaffold(
-      appBar: AppBar(title: const Text('Details')),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
+    final media = ref.watch(
+      mediaStoreProvider.select((store) => store.media(anilistId)),
+    );
+    final detailsValue = ref.watch(mediaDetailsProvider(anilistId));
+    final details = detailsValue.value;
+    final uploaded = ref.watch(
+      searchFlowProvider.select(
+        (search) => search is SearchDone ? search.result.uploaded : null,
+      ),
+    );
+    final tabs = tabsFor(details);
+    final tab = tabs.contains(_tab) ? _tab : DetailTab.info;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: dark ? SystemUiOverlayStyle.light : SystemUiOverlayStyle.dark,
+      child: Scaffold(
+        body: SingleChildScrollView(
+          padding: EdgeInsets.only(
+            bottom: 48 + MediaQuery.paddingOf(context).bottom,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              SizedBox(
-                width: 120,
-                child: ClipRRect(
-                  borderRadius: BorderRadius.circular(8),
-                  child: AspectRatio(
-                    aspectRatio: 2 / 3,
-                    child: RevealableImage(
-                      anilistId: anilistId,
-                      url: view.coverUrl,
-                      blurred: view.blurred,
-                      compact: true,
+              DetailHeader(
+                anilistId: anilistId,
+                view: view,
+                bannerUrl: details?.bannerUrl,
+                airing: switch (details?.nextAiring) {
+                  final next? =>
+                    'Airing · ${airingLabel(next, DateTime.now())}',
+                  null => null,
+                },
+                meta: media == null ? view.info : detailMeta(media, details),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      height: 48,
+                      child: AddToAniListButton(
+                        anilistId: anilistId,
+                        title: view.title,
+                        add: view.add,
+                      ),
                     ),
-                  ),
+                    if ((view.match, view.position, uploaded) case (
+                      final match?,
+                      final position?,
+                      final Uint8List image,
+                    )) ...[
+                      const SizedBox(height: 20),
+                      ScreenshotBox(
+                        image: image,
+                        position: position,
+                        similarity: match.similarity,
+                        similarityLabel: view.similarity ?? '',
+                      ),
+                    ],
+                    const SizedBox(height: 22),
+                    if (view.lookup != MediaLookup.found)
+                      _Unavailable(view.lookup, onRetry: _lookup)
+                    else if (view.synopsis case final synopsis?)
+                      _Synopsis(synopsis),
+                    if (media != null) ...[
+                      const SizedBox(height: 24),
+                      if (tabs.length > 1)
+                        TabSwitch(
+                          tabs: tabs,
+                          selected: tab,
+                          onSelected: (picked) => setState(() => _tab = picked),
+                        ),
+                      _tabBody(tab, media, details, detailsValue.hasError),
+                    ],
+                  ],
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(child: _Header(view)),
             ],
           ),
-          const SizedBox(height: 16),
-          AddToAniListButton(
-            anilistId: anilistId,
-            title: view.title,
-            add: view.add,
-          ),
-          const SizedBox(height: 24),
-          if (view.lookup != MediaLookup.found)
-            _Unavailable(view.lookup, onRetry: _lookup)
-          else if (view.synopsis case final synopsis?)
-            Text(synopsis, style: Theme.of(context).textTheme.bodyMedium),
-        ],
+        ),
       ),
     );
   }
+
+  Widget _tabBody(
+    DetailTab tab,
+    Media media,
+    MediaDetails? details,
+    bool detailsFailed,
+  ) => switch ((tab, details)) {
+    (DetailTab.people, final details?) => PeopleTab(
+      details: details,
+      blurred: ref.watch(matchViewProvider(anilistId)).blurred,
+    ),
+    (DetailTab.related, final details?) => RelatedTab(details: details),
+    _ => InfoTab(
+      genres: media.genres,
+      rows: infoRows(media, details),
+      detailsFailed: detailsFailed,
+      onRetry: () => ref.invalidate(mediaDetailsProvider(anilistId)),
+    ),
+  };
 }
 
-class _Header extends StatelessWidget {
-  const _Header(this.view);
+/// Four lines, with Show more when there's more.
+class _Synopsis extends StatefulWidget {
+  const _Synopsis(this.text);
 
-  final MatchView view;
+  final String text;
+
+  @override
+  State<_Synopsis> createState() => _SynopsisState();
+}
+
+class _SynopsisState extends State<_Synopsis> {
+  static const _lines = 4;
+  bool _expanded = false;
 
   @override
   Widget build(BuildContext context) {
-    final textTheme = Theme.of(context).textTheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(view.title, style: textTheme.titleLarge),
-        if (view.info.isNotEmpty) ...[
-          const SizedBox(height: 4),
-          Text(view.info, style: textTheme.bodyMedium),
-        ],
-        if (view.positionAndSimilarity case final line?) ...[
-          const SizedBox(height: 4),
-          Text(line, style: textTheme.bodySmall),
-        ],
-        if (view.genres.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
-            children: [
-              for (final genre in view.genres)
-                Chip(
-                  label: Text(genre),
-                  visualDensity: VisualDensity.compact,
-                  materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+    final colors = Theme.of(context).colorScheme;
+    final style = Theme.of(context).textTheme.bodyLarge?.copyWith(
+      fontSize: 15,
+      height: 1.6,
+      color: colors.onSurface.withValues(alpha: 0.86),
+    );
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final painter = TextPainter(
+          text: TextSpan(text: widget.text, style: style),
+          maxLines: _lines,
+          textDirection: Directionality.of(context),
+          textScaler: MediaQuery.textScalerOf(context),
+        )..layout(maxWidth: constraints.maxWidth);
+        final overflows = painter.didExceedMaxLines;
+        painter.dispose();
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              widget.text,
+              style: style,
+              maxLines: _expanded ? null : _lines,
+              overflow: _expanded ? null : TextOverflow.ellipsis,
+            ),
+            if (overflows)
+              TextButton(
+                onPressed: () => setState(() => _expanded = !_expanded),
+                style: TextButton.styleFrom(
+                  padding: EdgeInsets.zero,
+                  minimumSize: const Size(0, 36),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                 ),
-            ],
-          ),
-        ],
-      ],
+                child: Text(_expanded ? 'Show less' : 'Show more'),
+              ),
+          ],
+        );
+      },
     );
   }
 }

@@ -18,6 +18,7 @@ import 'package:kore/domain/list_entry.dart';
 import 'package:kore/domain/anilist_failure.dart';
 import 'package:kore/domain/episode.dart';
 import 'package:kore/domain/media.dart';
+import 'package:kore/domain/media_details.dart';
 import 'package:kore/domain/search_failure.dart';
 import 'package:kore/domain/search_outcome.dart';
 import 'package:kore/domain/viewer.dart';
@@ -132,6 +133,21 @@ class FakeAniList implements AniList {
       },
       withListEntries: withListEntries,
     );
+  }
+
+  /// Detail extras by id; an id missing here gets bare details.
+  final extras = <int, MediaDetails>{};
+
+  /// When set, details requests throw [AniListFailed].
+  bool detailsFailing = false;
+
+  final detailsAsked = <int>[];
+
+  @override
+  Future<MediaDetails> details(int id) async {
+    detailsAsked.add(id);
+    _check(detailsFailing);
+    return extras[id] ?? MediaDetails(id: id);
   }
 
   @override
