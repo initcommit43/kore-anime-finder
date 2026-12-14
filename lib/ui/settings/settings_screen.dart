@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../data/anilist/login.dart';
+import '../../domain/title_language.dart';
+import 'appearance_settings.dart';
 import 'blur_setting.dart';
 
 class SettingsScreen extends ConsumerWidget {
@@ -17,6 +19,9 @@ class SettingsScreen extends ConsumerWidget {
       body: ListView(
         children: [
           const _AniListLogin(),
+          const Divider(),
+          const _ThemeChoice(),
+          const _TitleLanguageChoice(),
           const Divider(),
           SwitchListTile(
             title: const Text('Blur adult images'),
@@ -148,6 +153,99 @@ class _CreditsState extends State<_Credits> {
           ],
         ),
       ),
+    );
+  }
+}
+
+class _ThemeChoice extends ConsumerWidget {
+  const _ThemeChoice();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final mode = ref.watch(themeModeProvider);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Theme', style: Theme.of(context).textTheme.bodyLarge),
+          const SizedBox(height: 10),
+          SizedBox(
+            width: double.infinity,
+            child: SegmentedButton<ThemeMode>(
+              showSelectedIcon: false,
+              segments: const [
+                ButtonSegment(
+                  value: ThemeMode.system,
+                  label: Text('System'),
+                  icon: Icon(Icons.brightness_auto_outlined),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.light,
+                  label: Text('Light'),
+                  icon: Icon(Icons.light_mode_outlined),
+                ),
+                ButtonSegment(
+                  value: ThemeMode.dark,
+                  label: Text('Dark'),
+                  icon: Icon(Icons.dark_mode_outlined),
+                ),
+              ],
+              selected: {mode},
+              onSelectionChanged: (picked) =>
+                  ref.read(themeModeProvider.notifier).set(picked.single),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TitleLanguageChoice extends ConsumerWidget {
+  const _TitleLanguageChoice();
+
+  /// What shows under the leading title.
+  static String _under(TitleLanguage language) => switch (language) {
+    TitleLanguage.english => 'Romaji underneath',
+    TitleLanguage.romaji => 'Japanese underneath',
+    TitleLanguage.native => 'Romaji underneath',
+  };
+
+  void _pick(BuildContext context, WidgetRef ref, TitleLanguage current) =>
+      showModalBottomSheet<void>(
+        context: context,
+        showDragHandle: true,
+        builder: (sheet) => SafeArea(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              for (final language in TitleLanguage.values)
+                ListTile(
+                  title: Text(language.label),
+                  subtitle: Text(_under(language)),
+                  trailing: language == current
+                      ? const Icon(Icons.check)
+                      : null,
+                  selected: language == current,
+                  onTap: () {
+                    ref.read(titleLanguageProvider.notifier).set(language);
+                    Navigator.of(sheet).pop();
+                  },
+                ),
+            ],
+          ),
+        ),
+      );
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final language = ref.watch(titleLanguageProvider);
+    return ListTile(
+      title: const Text('Title language'),
+      subtitle: Text('${language.label} · ${_under(language)}'),
+      trailing: const Icon(Icons.chevron_right),
+      onTap: () => _pick(context, ref, language),
     );
   }
 }

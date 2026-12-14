@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../domain/match_view.dart';
+import '../../domain/title_language.dart';
 import '../router.dart';
 import '../widgets/images.dart';
 import '../widgets/revealable_image.dart';
@@ -22,6 +23,7 @@ class DetailHeader extends StatelessWidget {
     required this.view,
     required this.bannerUrl,
     required this.airing,
+    required this.titles,
     required this.meta,
   });
 
@@ -32,7 +34,10 @@ class DetailHeader extends StatelessWidget {
   /// "Airing · Ep 12 in 4 days"; null when nothing is coming up.
   final String? airing;
 
-  /// "ONA · 2026 · テムパル".
+  /// In the viewer's title language, the next one in line under it.
+  final DetailTitles titles;
+
+  /// "ONA · 2026".
   final String meta;
 
   @override
@@ -97,7 +102,9 @@ class DetailHeader extends StatelessWidget {
                         const SizedBox(height: 8),
                       ],
                       Text(
-                        view.title,
+                        titles.primary,
+                        maxLines: 4,
+                        overflow: TextOverflow.ellipsis,
                         style: textTheme.headlineMedium?.copyWith(
                           fontWeight: FontWeight.w700,
                           fontSize: 30,
@@ -105,6 +112,17 @@ class DetailHeader extends StatelessWidget {
                           color: colors.onSurface,
                         ),
                       ),
+                      if (titles.secondary case final secondary?) ...[
+                        const SizedBox(height: 4),
+                        Text(
+                          secondary,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: textTheme.bodyLarge?.copyWith(
+                            color: colors.onSurface.withValues(alpha: 0.8),
+                          ),
+                        ),
+                      ],
                       if (meta.isNotEmpty) ...[
                         const SizedBox(height: 4),
                         Text(

@@ -3,9 +3,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:kore/domain/media.dart';
 import 'package:kore/domain/media_details.dart';
+import 'package:kore/domain/title_language.dart';
 import 'package:kore/ui/app.dart';
 import 'package:kore/ui/router.dart';
+import 'package:kore/ui/settings/appearance_settings.dart';
 import 'package:kore/ui/widgets/images.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../fakes.dart';
 
@@ -34,7 +37,11 @@ void main() {
     MediaDetails? details,
     bool detailsFailing = false,
     int open = 21,
+    TitleLanguage? language,
   }) async {
+    SharedPreferences.setMockInitialValues({
+      if (language != null) TitleLanguageSetting.key: language.name,
+    });
     tester.view.physicalSize = const Size(1080, 2400);
     tester.view.devicePixelRatio = 2.625;
     addTearDown(tester.view.reset);
@@ -156,29 +163,48 @@ void main() {
 
   Finder blurred() => find.byWidgetPredicate((w) => w is Blur && w.blurred);
 
-  testWidgets('extras: native title, airing pill and info rows', (
-    tester,
-  ) async {
+  testWidgets(
+    'extras: Japanese title under romaji, airing pill and info rows',
+    (tester) async {
+      await pumpDetail(
+        tester,
+        known: onePiece(),
+        details: MediaDetails(
+          id: 21,
+          nativeTitle: 'ワンピース',
+          seasonYear: 1999,
+          duration: 24,
+          studios: const ['Studio One'],
+          nextAiring: NextAiring(
+            episode: 1160,
+            airingAt: DateTime.now().add(const Duration(days: 4, hours: 1)),
+          ),
+        ),
+      );
+
+      expect(find.text('TV · 1999'), findsOneWidget);
+      expect(find.text('ワンピース'), findsOneWidget);
+      expect(find.text('● Airing · Ep 1160 in 4 days'), findsOneWidget);
+      expect(find.text('24 min'), findsOneWidget);
+      expect(find.text('Studio One'), findsOneWidget);
+    },
+  );
+
+  testWidgets('English leads when picked, romaji under it', (tester) async {
     await pumpDetail(
       tester,
       known: onePiece(),
-      details: MediaDetails(
+      language: TitleLanguage.english,
+      details: const MediaDetails(
         id: 21,
         nativeTitle: 'ワンピース',
-        seasonYear: 1999,
-        duration: 24,
-        studios: const ['Studio One'],
-        nextAiring: NextAiring(
-          episode: 1160,
-          airingAt: DateTime.now().add(const Duration(days: 4, hours: 1)),
-        ),
+        englishTitle: 'One Piece (English)',
       ),
     );
 
-    expect(find.text('TV · 1999 · ワンピース'), findsOneWidget);
-    expect(find.text('● Airing · Ep 1160 in 4 days'), findsOneWidget);
-    expect(find.text('24 min'), findsOneWidget);
-    expect(find.text('Studio One'), findsOneWidget);
+    expect(find.text('One Piece (English)'), findsOneWidget);
+    expect(find.text('ONE PIECE'), findsOneWidget);
+    expect(find.text('ワンピース'), findsNothing);
   });
 
   testWidgets('People: characters with voice actors, then staff', (
