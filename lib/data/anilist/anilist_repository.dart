@@ -160,7 +160,7 @@ mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int) {
   static const _detailsQuery = r'''
 query ($id: Int) {
   Media(id: $id) {
-    id bannerImage title { native } season seasonYear
+    id bannerImage title { native english } season seasonYear
     startDate { year month day } duration averageScore source(version: 3)
     studios(isMain: true) { nodes { name } }
     nextAiringEpisode { episode airingAt }
@@ -192,6 +192,7 @@ query ($id: Int) {
     id: j['id'] as int,
     bannerUrl: j['bannerImage'] as String?,
     nativeTitle: (j['title'] as Map<String, dynamic>?)?['native'] as String?,
+    englishTitle: (j['title'] as Map<String, dynamic>?)?['english'] as String?,
     season: j['season'] as String?,
     seasonYear: j['seasonYear'] as int?,
     startDate: switch (j['startDate']) {

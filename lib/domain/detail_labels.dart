@@ -2,11 +2,10 @@ import 'media.dart';
 import 'media_details.dart';
 import 'media_labels.dart';
 
-/// "ONA · 2026 · テムパル", leaving out what isn't known.
+/// "ONA · 2026", leaving out what isn't known.
 String detailMeta(Media media, MediaDetails? details) => [
   ?formatLabel(media.format),
   ?(details?.seasonYear ?? details?.startDate?.year)?.toString(),
-  ?details?.nativeTitle,
 ].join(' · ');
 
 /// "Ep 12 in 4 days". Rounded down to the largest whole unit; "Ep 12 airs
