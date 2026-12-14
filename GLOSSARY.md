@@ -25,8 +25,12 @@ The person logged in to AniList in Kore, with their username and avatar. When th
 _Avoid_: user, account
 
 **Media details**:
-What the detail page adds to the Media: banner, native title, dates, studios, next episode, characters, staff, related and recommended anime. Asked for one anime at a time, only when its detail page opens.
+What the detail page adds to the Media: banner, English and Japanese titles, dates, studios, next episode, characters, staff, related and recommended anime. Asked for one anime at a time, only when its detail page opens.
 _Avoid_: extended media, full media
+
+**Title language**:
+Which of an anime's titles the detail page leads with: English, romaji or Japanese, picked in Settings (romaji by default). The next one in line shows under it: romaji under English or Japanese, Japanese under romaji.
+_Avoid_: locale, display language
 
 **Media store**:
 Everything Kore knows this session about each anime by AniList id: its Media and the viewer's List entry. The single source both the result and detail screens show.

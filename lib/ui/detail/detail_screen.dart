@@ -9,8 +9,10 @@ import '../../data/anilist/media_store.dart';
 import '../../domain/detail_labels.dart';
 import '../../domain/media.dart';
 import '../../domain/media_details.dart';
+import '../../domain/title_language.dart';
 import '../../search/search_flow.dart';
 import '../match_views.dart';
+import '../settings/appearance_settings.dart';
 import '../widgets/add_to_anilist.dart';
 import 'detail_header.dart';
 import 'detail_tabs.dart';
@@ -78,6 +80,14 @@ class _DetailScreenState extends ConsumerState<DetailScreen> {
                     'Airing · ${airingLabel(next, DateTime.now())}',
                   null => null,
                 },
+                titles: media == null
+                    ? (primary: view.title, secondary: null)
+                    : detailTitles(
+                        ref.watch(titleLanguageProvider),
+                        romaji: media.title,
+                        english: details?.englishTitle,
+                        native: details?.nativeTitle,
+                      ),
                 meta: media == null ? view.info : detailMeta(media, details),
               ),
               Padding(

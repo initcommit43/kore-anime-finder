@@ -91,13 +91,13 @@ void main() {
   });
 
   group('meta line', () {
-    test('format, year, native title', () {
+    test('format and year', () {
       const details = MediaDetails(
         id: 1,
         seasonYear: 2026,
         nativeTitle: 'テムパル',
       );
-      expect(detailMeta(show(), details), 'ONA · 2026 · テムパル');
+      expect(detailMeta(show(), details), 'ONA · 2026');
     });
 
     test('the start year stands in for the season year', () {

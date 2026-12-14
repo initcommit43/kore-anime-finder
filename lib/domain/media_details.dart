@@ -5,6 +5,7 @@ class MediaDetails {
     required this.id,
     this.bannerUrl,
     this.nativeTitle,
+    this.englishTitle,
     this.season,
     this.seasonYear,
     this.startDate,
@@ -24,6 +25,9 @@ class MediaDetails {
 
   /// Usually Japanese, e.g. "テムパル".
   final String? nativeTitle;
+
+  /// AniList's English title; many anime have none.
+  final String? englishTitle;
 
   /// AniList's `MediaSeason`, e.g. `FALL`.
   final String? season;
