@@ -45,7 +45,7 @@ class MatchView {
     stillUrl: match?.imageUrl,
     // Without AniList, the trace.moe still is the only picture there is.
     coverUrl: media?.coverUrl ?? match?.imageUrl,
-    blurred: _blurred(
+    blurred: isBlurred(
       isAdult: media?.isAdult,
       blurSetting: blurSetting,
       revealed: revealed,
@@ -113,7 +113,7 @@ String _similarity(double similarity) =>
 
 /// [isAdult] is null while unknown, and then the image stays blurred: fail
 /// closed.
-bool _blurred({
+bool isBlurred({
   required bool? isAdult,
   required bool blurSetting,
   required bool revealed,
