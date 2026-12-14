@@ -1,5 +1,6 @@
 import '../../domain/list_entry.dart';
 import '../../domain/media.dart';
+import '../../domain/media_details.dart';
 import '../../domain/viewer.dart';
 
 /// One anime as AniList returned it, with the viewer's List entry when the
@@ -16,6 +17,9 @@ abstract interface class AniList {
   /// Media for [ids] in one request, by id; also the viewer's List entries
   /// when logged in. Ids AniList doesn't return are left out.
   Future<LookupResult> lookup(List<int> ids);
+
+  /// The detail page's extras for one anime: banner, dates, people, related.
+  Future<MediaDetails> details(int id);
 
   /// The logged-in viewer's profile.
   Future<Viewer> viewer();
