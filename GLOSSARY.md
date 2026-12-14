@@ -24,6 +24,10 @@ _Avoid_: mediaListEntry (in prose), list status
 The person logged in to AniList in Kore, with their username and avatar. When there is no Viewer, Kore is logged out.
 _Avoid_: user, account
 
+**Media details**:
+What the detail page adds to the Media: banner, native title, dates, studios, next episode, characters, staff, related and recommended anime. Asked for one anime at a time, only when its detail page opens.
+_Avoid_: extended media, full media
+
 **Media store**:
 Everything Kore knows this session about each anime by AniList id: its Media and the viewer's List entry. The single source both the result and detail screens show.
 _Avoid_: AniList cache, session cache

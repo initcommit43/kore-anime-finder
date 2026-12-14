@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'app_events.dart';
 import 'router.dart';
+import 'theme.dart';
 
 class KoreApp extends ConsumerStatefulWidget {
   const KoreApp({super.key});
@@ -42,12 +43,8 @@ class _KoreAppState extends ConsumerState<KoreApp> {
     return MaterialApp.router(
       title: 'Kore',
       scaffoldMessengerKey: _messenger,
-      theme: ThemeData(colorSchemeSeed: Colors.indigo, useMaterial3: true),
-      darkTheme: ThemeData(
-        colorSchemeSeed: Colors.indigo,
-        brightness: Brightness.dark,
-        useMaterial3: true,
-      ),
+      theme: koreTheme(Brightness.light),
+      darkTheme: koreTheme(Brightness.dark),
       routerConfig: ref.watch(routerProvider),
     );
   }

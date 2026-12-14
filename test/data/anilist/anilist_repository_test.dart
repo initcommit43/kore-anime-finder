@@ -265,4 +265,67 @@ void main() {
       await expectLater(repo.lookup([21]), throwsA(isA<AniListFailed>()));
     });
   });
+  group('details', () {
+    test('asks for one id without a token and parses the extras', () async {
+      session.open('token-1');
+      reply(200, 'media_details');
+
+      final details = await repo.details(21);
+
+      expect(sent.single.headers, isNot(contains('Authorization')));
+      expect((sent.single.data as Map<String, dynamic>)['variables'], {
+        'id': 21,
+      });
+      expect(details.bannerUrl, endsWith('banner/21.jpg'));
+      expect(details.nativeTitle, 'ONE PIECE');
+      expect((details.season, details.seasonYear), ('FALL', 1999));
+      expect(details.startDate?.month, 10);
+      expect((details.duration, details.averageScore), (24, 88));
+      expect(details.source, 'MANGA');
+      expect(details.studios, ['Studio One']);
+      expect(details.nextAiring?.episode, 1160);
+      expect(
+        details.nextAiring?.airingAt,
+        DateTime.fromMillisecondsSinceEpoch(1800000000 * 1000),
+      );
+    });
+
+    test('characters keep their first voice actor; staff their role', () async {
+      reply(200, 'media_details');
+
+      final details = await repo.details(21);
+
+      expect(details.characters, hasLength(2));
+      final captain = details.characters.first;
+      expect(captain.person.name, 'Captain One');
+      expect(captain.role, 'MAIN');
+      expect(captain.voiceActor?.name, 'Voice One');
+      expect(details.characters.last.voiceActor, isNull);
+      expect(details.characters.last.person.imageUrl, isNull);
+      expect(details.staff.single.role, 'Original Creator');
+    });
+
+    test(
+      'keeps anime relations only; unknown adult flag counts as adult',
+      () async {
+        reply(200, 'media_details');
+
+        final details = await repo.details(21);
+
+        expect(details.relations.single.id, 459);
+        expect(details.relations.single.relation, 'SIDE_STORY');
+        expect(details.relations.single.isAdult, isFalse);
+        final recommended = details.recommendations.single;
+        expect(recommended.id, 1735);
+        expect(recommended.isAdult, isTrue);
+        expect(recommended.coverUrl, isNull);
+      },
+    );
+
+    test('a GraphQL error fails', () async {
+      reply(200, 'error_graphql');
+
+      await expectLater(repo.details(21), throwsA(isA<AniListFailed>()));
+    });
+  });
 }
