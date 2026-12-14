@@ -1,4 +1,7 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <!-- Flutter adds this only to debug builds; release builds need it for
+         trace.moe and AniList. -->
+    <uses-permission android:name="android.permission.INTERNET"/>
     <application
         android:label="kore"
         android:name="${applicationName}"
