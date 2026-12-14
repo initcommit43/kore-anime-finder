@@ -3,6 +3,7 @@ import 'package:dio/dio.dart';
 import '../../domain/list_entry.dart';
 import '../../domain/anilist_failure.dart';
 import '../../domain/media.dart';
+import '../../domain/media_details.dart';
 import '../../domain/viewer.dart';
 import 'anilist.dart';
 import 'session.dart';
@@ -50,6 +51,12 @@ class AniListRepository implements AniList {
       found: {for (final f in found) f.media.id: f},
       withListEntries: token != null,
     );
+  });
+
+  @override
+  Future<MediaDetails> details(int id) => _guard(() async {
+    final data = await _post(_detailsQuery, {'id': id}, token: null);
+    return _details(data['Media'] as Map<String, dynamic>);
   });
 
   @override
@@ -149,6 +156,134 @@ mutation ($mediaId: Int, $status: MediaListStatus, $progress: Int) {
     episodes: j['episodes'] as int?,
     format: j['format'] as String?,
   );
+
+  static const _detailsQuery = r'''
+query ($id: Int) {
+  Media(id: $id) {
+    id bannerImage title { native } season seasonYear
+    startDate { year month day } duration averageScore source(version: 3)
+    studios(isMain: true) { nodes { name } }
+    nextAiringEpisode { episode airingAt }
+    characters(sort: [ROLE, RELEVANCE], perPage: 12) {
+      edges {
+        role
+        node { name { full } image { medium } }
+        voiceActors(language: JAPANESE, sort: [RELEVANCE]) { name { full } image { medium } }
+      }
+    }
+    staff(sort: [RELEVANCE], perPage: 8) {
+      edges { role node { name { full } image { medium } } }
+    }
+    relations {
+      edges {
+        relationType(version: 2)
+        node { id type format isAdult title { romaji } coverImage { medium } }
+      }
+    }
+    recommendations(sort: [RATING_DESC], perPage: 8) {
+      nodes {
+        mediaRecommendation { id type format isAdult title { romaji } coverImage { medium } }
+      }
+    }
+  }
+}''';
+
+  static MediaDetails _details(Map<String, dynamic> j) => MediaDetails(
+    id: j['id'] as int,
+    bannerUrl: j['bannerImage'] as String?,
+    nativeTitle: (j['title'] as Map<String, dynamic>?)?['native'] as String?,
+    season: j['season'] as String?,
+    seasonYear: j['seasonYear'] as int?,
+    startDate: switch (j['startDate']) {
+      {
+        'year': final int? year,
+        'month': final int? month,
+        'day': final int? day,
+      } =>
+        FuzzyDate(year: year, month: month, day: day),
+      _ => null,
+    },
+    duration: j['duration'] as int?,
+    averageScore: j['averageScore'] as int?,
+    source: j['source'] as String?,
+    studios: [
+      for (final s in _list(j['studios'], 'nodes')) s['name'] as String,
+    ],
+    nextAiring: switch (j['nextAiringEpisode']) {
+      {'episode': final int episode, 'airingAt': final int airingAt} =>
+        NextAiring(
+          episode: episode,
+          airingAt: DateTime.fromMillisecondsSinceEpoch(airingAt * 1000),
+        ),
+      _ => null,
+    },
+    characters: [
+      for (final e in _list(j['characters'], 'edges'))
+        if (_person(e['node']) case final person?)
+          Character(
+            person: person,
+            role: e['role'] as String?,
+            voiceActor: switch (e['voiceActors']) {
+              [final first, ...] => _person(first),
+              _ => null,
+            },
+          ),
+    ],
+    staff: [
+      for (final e in _list(j['staff'], 'edges'))
+        if (_person(e['node']) case final person?)
+          StaffMember(person: person, role: e['role'] as String?),
+    ],
+    relations: [
+      for (final e in _list(j['relations'], 'edges'))
+        ?_related(e['node'], relation: e['relationType'] as String?),
+    ],
+    recommendations: [
+      for (final n in _list(j['recommendations'], 'nodes'))
+        ?_related(n['mediaRecommendation']),
+    ],
+  );
+
+  /// `connection[key]` as JSON objects; empty when AniList left it out.
+  static List<Map<String, dynamic>> _list(Object? connection, String key) {
+    final items = connection is Map<String, dynamic> ? connection[key] : null;
+    return items is List<dynamic>
+        ? items.whereType<Map<String, dynamic>>().toList()
+        : const [];
+  }
+
+  static Person? _person(Object? j) => switch (j) {
+    {'name': {'full': final String name}} => Person(
+      name: name,
+      imageUrl: switch (j) {
+        {'image': {'medium': final String url}} => url,
+        _ => null,
+      },
+    ),
+    _ => null,
+  };
+
+  /// Null for anything that isn't an anime: the detail page is for anime.
+  static RelatedAnime? _related(Object? j, {String? relation}) => switch (j) {
+    {
+      'id': final int id,
+      'type': 'ANIME',
+      'title': {'romaji': final String title},
+    } =>
+      RelatedAnime(
+        id: id,
+        title: title,
+        // Unknown counts as adult, so its cover stays blurred: fail closed.
+        isAdult: j['isAdult'] != false,
+        coverUrl: switch (j) {
+          {'coverImage': {'medium': final String url}} => url,
+          _ => null,
+        },
+        format: j['format'] as String?,
+        relation: relation,
+      ),
+    _ => null,
+  };
 
   static const _listStatus = {
     'CURRENT': ListStatus.watching,

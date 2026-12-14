@@ -2,14 +2,20 @@ import 'media.dart';
 
 /// "TV · 12 episodes · Finished", leaving out whatever AniList doesn't know.
 String mediaInfo(Media media) => [
-  ?_formats[media.format],
+  ?formatLabel(media.format),
   ?switch (media.episodes) {
     null => null,
     1 => '1 episode',
     final n => '$n episodes',
   },
-  ?_statuses[media.status],
+  ?statusLabel(media.status),
 ].join(' · ');
+
+/// "TV", "Movie"…; null when AniList doesn't say.
+String? formatLabel(String? format) => _formats[format];
+
+/// "Airing", "Finished"…; null when AniList doesn't say.
+String? statusLabel(String? status) => _statuses[status];
 
 const _formats = {
   'TV': 'TV',

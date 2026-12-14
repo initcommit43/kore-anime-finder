@@ -1,0 +1,57 @@
+{
+  "data": {
+    "Media": {
+      "id": 21,
+      "bannerImage": "https://s4.anilist.co/file/anilistcdn/media/anime/banner/21.jpg",
+      "title": { "native": "ONE PIECE" },
+      "season": "FALL",
+      "seasonYear": 1999,
+      "startDate": { "year": 1999, "month": 10, "day": 20 },
+      "duration": 24,
+      "averageScore": 88,
+      "source": "MANGA",
+      "studios": { "nodes": [{ "name": "Studio One" }] },
+      "nextAiringEpisode": { "episode": 1160, "airingAt": 1800000000 },
+      "characters": {
+        "edges": [
+          {
+            "role": "MAIN",
+            "node": { "name": { "full": "Captain One" }, "image": { "medium": "https://img.example/c1.jpg" } },
+            "voiceActors": [
+              { "name": { "full": "Voice One" }, "image": { "medium": "https://img.example/v1.jpg" } },
+              { "name": { "full": "Voice Two" }, "image": null }
+            ]
+          },
+          {
+            "role": "SUPPORTING",
+            "node": { "name": { "full": "Mate Two" }, "image": null },
+            "voiceActors": []
+          }
+        ]
+      },
+      "staff": {
+        "edges": [
+          { "role": "Original Creator", "node": { "name": { "full": "Author One" }, "image": { "medium": "https://img.example/s1.jpg" } } }
+        ]
+      },
+      "relations": {
+        "edges": [
+          {
+            "relationType": "SOURCE",
+            "node": { "id": 30013, "type": "MANGA", "format": "MANGA", "isAdult": false, "title": { "romaji": "The Manga" }, "coverImage": { "medium": "https://img.example/m.jpg" } }
+          },
+          {
+            "relationType": "SIDE_STORY",
+            "node": { "id": 459, "type": "ANIME", "format": "MOVIE", "isAdult": false, "title": { "romaji": "The Movie" }, "coverImage": { "medium": "https://img.example/459.jpg" } }
+          }
+        ]
+      },
+      "recommendations": {
+        "nodes": [
+          { "mediaRecommendation": { "id": 1735, "type": "ANIME", "format": "TV", "isAdult": null, "title": { "romaji": "Another Show" }, "coverImage": null } },
+          { "mediaRecommendation": null }
+        ]
+      }
+    }
+  }
+}
