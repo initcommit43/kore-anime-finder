@@ -8,8 +8,16 @@
 
 [![CI](https://github.com/initcommit43/kore-anime-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/initcommit43/kore-anime-finder/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-F0B44C)](LICENSE)
+[![Last commit](https://img.shields.io/github/last-commit/initcommit43/kore-anime-finder)](https://github.com/initcommit43/kore-anime-finder/commits/main)
+
+[![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
+[![Dart](https://img.shields.io/badge/Dart-3.13-0175C2?logo=dart&logoColor=white)](https://dart.dev)
+[![Riverpod](https://img.shields.io/badge/state-Riverpod-00B4AB)](https://riverpod.dev)
 ![Android](https://img.shields.io/badge/Android-ready-3DDC84?logo=android&logoColor=white)
 ![iOS](https://img.shields.io/badge/iOS-coming-lightgrey?logo=apple)
+
+[![Scene search: trace.moe](https://img.shields.io/badge/scene%20search-trace.moe-1F2A44)](https://trace.moe)
+[![Data: AniList](https://img.shields.io/badge/data-AniList-02A9FF?logo=anilist&logoColor=white)](https://anilist.co)
 
 <table>
 <tr>
