@@ -7,6 +7,8 @@ on:
 jobs:
   test:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     steps:
       - uses: actions/checkout@v5
       - uses: subosito/flutter-action@v2
@@ -17,4 +19,32 @@ jobs:
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test
       - run: flutter analyze
-      - run: flutter test
+      - run: flutter test --coverage
+
+      - name: Coverage
+        id: coverage
+        run: |
+          read -r hit found < <(awk -F: '/^LH:/ {h += $2} /^LF:/ {f += $2} END {print h, f}' coverage/lcov.info)
+          percent=$(awk -v h="$hit" -v f="$found" 'BEGIN {printf "%.1f", 100 * h / f}')
+          echo "percent=$percent" >> "$GITHUB_OUTPUT"
+          echo "### Coverage: $percent % ($hit of $found lines)" >> "$GITHUB_STEP_SUMMARY"
+          if awk -v p="$percent" 'BEGIN {exit !(p < 90)}'; then
+            echo "Coverage $percent % is below the 90 % floor" >&2
+            exit 1
+          fi
+
+      # The README badge reads coverage.json from the badges branch.
+      - name: Update the coverage badge
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          PERCENT: ${{ steps.coverage.outputs.percent }}
+        run: |
+          color=$(awk -v p="$PERCENT" 'BEGIN {print (p >= 90) ? "brightgreen" : (p >= 75) ? "yellow" : "red"}')
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git worktree add --orphan -b badges-update "$RUNNER_TEMP/badges"
+          cd "$RUNNER_TEMP/badges"
+          printf '{"schemaVersion":1,"label":"coverage","message":"%s%%","color":"%s"}\n' "$PERCENT" "$color" > coverage.json
+          git add coverage.json
+          git commit -q -m "Coverage $PERCENT %"
+          git push -f origin HEAD:badges
