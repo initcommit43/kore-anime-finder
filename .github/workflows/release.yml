@@ -1,0 +1,70 @@
+name: Release
+
+# Pushing a tag like v1.2.0 builds a signed APK and publishes it as a GitHub
+# release. The tag must match the version in pubspec.yaml.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.47.9
+          cache: true
+
+      - name: Check the tag matches pubspec.yaml
+        run: |
+          version=$(grep '^version:' pubspec.yaml | sed 's/version: *//; s/+.*//')
+          if [ "v$version" != "$GITHUB_REF_NAME" ]; then
+            echo "Tag $GITHUB_REF_NAME doesn't match pubspec version $version" >&2
+            exit 1
+          fi
+
+      - run: flutter pub get
+      - run: flutter test
+
+      - name: Set up the signing key and AniList client
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          ANILIST_CLIENT_ID: ${{ secrets.ANILIST_CLIENT_ID }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ] || [ -z "$KEYSTORE_PASSWORD" ] || [ -z "$ANILIST_CLIENT_ID" ]; then
+            echo "Signing or AniList secrets are missing" >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kore-release.jks"
+          cat > android/key.properties <<EOF
+          storeFile=$RUNNER_TEMP/kore-release.jks
+          storePassword=$KEYSTORE_PASSWORD
+          keyPassword=$KEYSTORE_PASSWORD
+          keyAlias=kore
+          EOF
+          printf '{ "ANILIST_CLIENT_ID": "%s" }\n' "$ANILIST_CLIENT_ID" > dart_defines.json
+
+      - run: flutter build apk --release --dart-define-from-file=dart_defines.json
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          apk="kore-$GITHUB_REF_NAME.apk"
+          mv build/app/outputs/flutter-apk/app-release.apk "$apk"
+          sha=$(sha256sum "$apk" | cut -d' ' -f1)
+          cat > notes.md <<EOF
+          Download **$apk** below, open it on your Android phone and allow installs from your browser or file manager when asked.
+
+          SHA-256: \`$sha\`
+          EOF
+          gh release create "$GITHUB_REF_NAME" "$apk" \
+            --title "Kore $GITHUB_REF_NAME" \
+            --notes-file notes.md \
+            --generate-notes
