@@ -8,6 +8,7 @@
 
 [![CI](https://github.com/initcommit43/kore-anime-finder/actions/workflows/ci.yml/badge.svg)](https://github.com/initcommit43/kore-anime-finder/actions/workflows/ci.yml)
 [![Licence: MIT](https://img.shields.io/badge/licence-MIT-F0B44C)](LICENSE)
+[![Coverage](https://img.shields.io/endpoint?url=https://raw.githubusercontent.com/initcommit43/kore-anime-finder/badges/coverage.json)](https://github.com/initcommit43/kore-anime-finder/actions/workflows/ci.yml)
 [![Last commit](https://img.shields.io/github/last-commit/initcommit43/kore-anime-finder)](https://github.com/initcommit43/kore-anime-finder/commits/main)
 
 [![Flutter](https://img.shields.io/badge/Flutter-3.47-02569B?logo=flutter&logoColor=white)](https://flutter.dev)
